@@ -1,0 +1,12 @@
+RELOC 1 main
+RELOC 24 fib_end
+RELOC 46 fib_end
+RELOC 103 fib_loop
+RELOC 123 fib_end
+RELOC 149 fib_loop
+RELOC 170 fib
+EXPORT main 159
+EXPORT fib_end 158
+EXPORT fib_loop 131
+EXPORT fib 10
+EXPORT _start 0

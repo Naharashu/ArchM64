@@ -1,39 +1,39 @@
-# NowaVM
+# archm64
  
-NowaVM is small, jit vm that executed bytecode. 
+Arch-M64 is a custom virtual cpu with own architecture.
 
-Current Version: 1.1
+Current Version: Beta 0.1
 
 Status: InDev
 
 
 ## Compiling
 
-requirements: g++/clang++, asmjit, make
+requirements: g++/clang++, make
 
 #### ArchLinux:
 ```
-yay -S asmjit clang++ make
+yay -S clang++ make
 ```
 
 then 
 
 ```
-git clone https://github.com/Naharashu/NowaVM.git
-cd NowaVM
+git clone https://github.com/Naharashu/archm64.git
+cd archm64
 make
 ```
 
 
 ## Scripts
 
-Installing nowavm on termux
+Installing archm64 on termux
 
 ```
 ./termux.sh 
 ```
 
-Installing nowavm on linux
+Installing archm64 on linux
 
 
 ```

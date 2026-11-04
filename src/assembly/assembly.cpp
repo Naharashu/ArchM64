@@ -6,7 +6,7 @@ std::unordered_map<std::string, uint64_t> labels;
 std::unordered_set<std::string> extern_labels;
 std::unordered_map<std::string, std::string> opcodes = {
     {"noop", "0x00"}, {"NOOP", "0x00"},
-    {"ld", "0x01"}, {"LD", "0x01"},
+    {"mv", "0x01"}, {"MV", "0x01"},
     {"add", "0x02"}, {"ADD", "0x02"},
     {"sub", "0x03"}, {"SUB", "0x03"},
     {"mul", "0x04"}, {"MUL", "0x04"},
@@ -30,7 +30,7 @@ std::unordered_map<std::string, std::string> opcodes = {
     {"jle", "0x16"}, {"JLE", "0x16"},
     {"jb", "0x17"}, {"JB", "0x17"},
     {"jbe", "0x18"}, {"JBE", "0x18"},
-    {"jmprv", "0x19"}, {"JMPRV", "0x19"},
+    {"jmpr", "0x19"}, {"JMPR", "0x19"},
     {"push", "0x1A"}, {"PUSH", "0x1A"},
     {"pop", "0x1B"}, {"POP", "0x1B"},
     {"call", "0x1C"}, {"CALL", "0x1C"},
@@ -51,8 +51,8 @@ std::unordered_map<std::string, std::string> opcodes = {
     {"storx", "0x2B"}, {"STORX", "0x2B"},
     {"ldmx", "0x2C"}, {"LDMX", "0x2C"},
     {"ldzero", "0x2D"}, {"LDZERO", "0x2D"},
-    {"print_reg", "0x2E"}, {"PRINT_REG", "0x2E"},
-    {"input_reg", "0x2F"}, {"INPUT_REG", "0x2F"},
+    {"rinb", "0x2E"}, {"RINB", "0x2E"},
+    {"woutb", "0x2F"}, {"WOUTB", "0x2F"},
     {"neg", "0x30"}, {"NEG", "0x30"},
     {"inc", "0x31"}, {"INC", "0x31"},
     {"dec", "0x32"}, {"DEC", "0x32"},
@@ -68,14 +68,14 @@ std::unordered_map<std::string, std::string> opcodes = {
     {"vor", "0x3C"}, {"VOR", "0x3C"},
     {"vcopy", "0x3D"}, {"VCOPY", "0x3D"},
     {"vswap", "0x3E"}, {"VSWAP", "0x3E"},
-    {"vldqw", "0x3F"}, {"VLDQW", "0x3F"},
-    {"vlddw", "0x40"}, {"VLDDW", "0x40"},
-    {"vldw", "0x41"}, {"VLDW", "0x41"},
-    {"vld", "0x42"}, {"VLD", "0x42"},
-    {"vldsp", "0x43"}, {"VLDSP", "0x43"},
-    {"vlddp", "0x44"}, {"VLDDP", "0x44"},
-    {"vldmxqw", "0x45"}, {"VLDMXQW", "0x45"},
-    {"vldlqw", "0x46"}, {"VLDLQW", "0x46"},
+    {"vmvqw", "0x3F"}, {"VMVQW", "0x3F"},
+    {"vmvdw", "0x40"}, {"VMVDW", "0x40"},
+    {"vmvw", "0x41"}, {"VMVW", "0x41"},
+    {"vmv", "0x42"}, {"VMV", "0x42"},
+    {"vmvsp", "0x43"}, {"VMVSP", "0x43"},
+    {"vmvdp", "0x44"}, {"VMVDP", "0x44"},
+    {"vmvmxqw", "0x45"}, {"VMVMXQW", "0x45"},
+    {"vmvlqw", "0x46"}, {"VMVLQW", "0x46"},
     {"vnot", "0x47"}, {"VNOT", "0x47"},
     {"vadddw", "0x48"}, {"VADDQW", "0x48"},
     {"vsubdw", "0x49"}, {"VSUBQW", "0x49"},
@@ -111,14 +111,14 @@ static bool is_vreg_name(const std::string &id)
     return std::all_of(id.begin() + 2, id.end(), ::isdigit);
 }
 
-static bool is_vext_opcode_value(const std::string &value)
+static bool is_DuoV_opcode_value(const std::string &value)
 {
-    static const std::unordered_set<std::string> vext_values = {
+    static const std::unordered_set<std::string> DuoV_values = {
         "0x33", "0x34", "0x35", "0x36", "0x37", "0x38", "0x39",
         "0x3A", "0x3B", "0x3C", "0x3D", "0x3E", "0x3F", "0x40",
         "0x41", "0x42", "0x43", "0x44", "0x45"
     };
-    return vext_values.contains(value);
+    return DuoV_values.contains(value);
 }
 
 bool lexer::is_opcode(const std::string &id)
@@ -133,7 +133,7 @@ std::string lexer::preprocessor(const std::string &fname)
     std::string line;
     if (use_entry0)
     {
-        std::ifstream entry0(std::string{std::getenv("HOME")} + "/.local/bin/include_nowavm/entry0.asm");
+        std::ifstream entry0(std::string{std::getenv("HOME")} + "/.local/bin/include_archm64/entry0.asm");
         while (std::getline(entry0, line))
         {
             res += line + '\n';
@@ -555,7 +555,7 @@ void assembly::analyze()
         }
         else if (c.val == "0x01" && (n.t == REGN && register_usage[std::stoull(n.val)] == 1))
         {
-            // ld r0 42
+            // mv r0 42
             // ->
             // noop (never used)
             lexed[i] = {EMPTY, 0, 0, "null", 0};
@@ -591,7 +591,7 @@ std::vector<uint8_t> assembly::compile()
                 consume();
                 continue;
             }
-            if (is_vext_opcode_value(id))
+            if (is_DuoV_opcode_value(id))
             {
                 compiled.emplace_back(0xFE);
                 compiled.emplace_back(0x01);

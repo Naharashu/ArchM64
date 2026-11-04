@@ -5,7 +5,7 @@
 
 // Basic Pipiline
 #define NOOP 0x0
-#define LD 0x01
+#define MV 0x01
 #define ADD 0x02 
 #define SUB 0x03
 #define MUL 0x04
@@ -29,7 +29,7 @@
 #define JLE 0x16
 #define JB 0x17
 #define JBE 0x18
-#define JMP_REGV 0x19
+#define JMPR 0x19
 #define PUSH 0x1A
 #define POP 0x1B
 #define CALL 0x1C
@@ -50,13 +50,14 @@
 #define STORX 0x2B
 #define LDMX 0x2C
 #define LDZERO 0x2D
-#define PRINT_REG 0x2E
-#define INPUT_REG 0x2F
+#define RINB 0x2E
+#define WOUTB 0x2F
 #define NEG 0x30
 #define INC 0x31
 #define DEC 0x32
+#define CPUID 0x33
 
-// SIMD 128 bit ( NowaVM VEXT-1)
+// SIMD 128 bit ( Arch-M64 DuoV)
 
 #define VADDQW 0x33
 #define VSUBQW 0x34
@@ -70,14 +71,14 @@
 #define VOR 0x3C
 #define VSWAP 0x3E
 #define VCOPY 0x3D
-#define VLDQW 0x3F
-#define VLDDW 0x40
-#define VLDW 0x41
-#define VLD 0x42
-#define VLDSP 0x43
-#define VLDDP 0x44
-#define VLDMXQW 0x45
-#define VLDLQW 0x46 // VLDQW + line of QW(0 or 1)
+#define VMVQW 0x3F
+#define VMVDW 0x40
+#define VMVW 0x41
+#define VMV 0x42
+#define VMVSP 0x43
+#define VMVDP 0x44
+#define VMVMXQW 0x45
+#define VMVLQW 0x46 // VMVQW + line of QW(0 or 1)
 #define VNOT 0x47
 #define VADDDW 0x48
 #define VSUBDW 0x49
@@ -100,11 +101,6 @@
 #define VDIVDP 0x5A
 #define VMULDP 0x5B
 #define VSTREGQW 0x5C
-
-#define VEXT_2_POPCNT 0x01
-#define VEXT_2_CLZ 0x02
-#define VEXT_2_ARX 0x03
-#define VEXT_2_LDM 0x04
 
 #define EXTENSION 0xFE
 

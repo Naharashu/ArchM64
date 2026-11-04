@@ -1,6 +1,5 @@
 #include "vm.h"
 #include "error_codes.h"
-#include <asmjit/x86/x86operand.h>
 #include <bit>
 #include <cmath>
 #include <cstdint>
@@ -23,7 +22,7 @@ double divide_double(double a, double b) {
 }
 
 extern "C" void print(uint64_t reg) {
-    printf("%llu\n", (unsigned long long)reg);
+    printf("%c\n", (char)reg);
 }
 
 extern "C" uint64_t input() {
@@ -32,559 +31,9 @@ extern "C" uint64_t input() {
     return x;
 }
 
-void NowaVM::run(uint32_t ip) {
-    code.reset();
-    code.init(rt.environment(), rt.cpu_features());
-    StringLogger logger;
-    code.set_logger(&logger);
-    pc = ip;
-    int i = 0;
-    x86::Assembler a(&code);
-    CpuFeatures features = rt.cpu_features();
-    std::vector<Label> labels(prog_size);
-    for (auto &x : labels) {
-        x = a.new_label();
-    }
-
-    a.mov(x86::r10, x86::rcx);
-
-    a.push(x86::regs::r12);
-    a.push(x86::regs::r15);
-    a.xor_(x86::r12, x86::r12);
-
-    a.xor_(x86::r11, x86::r11);
-    a.xor_(x86::regs::rcx, x86::regs::rcx);
-
-    while (pc < prog_size) {
-        a.bind(labels[pc]);
-        i = FETCH;
-        switch (i) {
-            case NOOP:
-                continue;
-                break;
-            case LD: {
-                uint8_t r = FETCH;
-                uint64_t val = fetch64(pc);
-
-                a.mov(x86::regs::rax, val);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                break;
-            }
-            case ADD: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.add(x86::regs::rax, x86::regs::rcx);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                break;
-            }
-            case SUB: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.sub(x86::regs::rax, x86::regs::rcx);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                break;
-            }
-            case MUL: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.mul(x86::regs::rcx);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                break;
-            }
-            case DIV: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.cmp(x86::regs::rcx, 0);
-                Label skip_div = a.new_label();
-                a.jz(skip_div);
-                a.xor_(x86::regs::rdx, x86::regs::rdx);
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.div(x86::regs::rcx);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                a.bind(skip_div);
-                break;
-            }
-            case IMUL: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.imul(x86::regs::rax, x86::regs::rax, x86::regs::rcx);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                break;
-            }
-            case IDIV: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.cmp(x86::regs::rcx, 0);
-                Label skip_idiv = a.new_label();
-                a.jz(skip_idiv);
-                a.xor_(x86::regs::rdx, x86::regs::rdx);
-                a.cqo();
-                a.idiv(x86::regs::rcx);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                a.bind(skip_idiv);
-                break;
-            }
-            case XOR_: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.xor_(x86::regs::rax, x86::regs::rcx);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                break;
-            }
-            case AND_: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.and_(x86::regs::rax, x86::regs::rcx);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                break;
-            }
-            case OR_: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.or_(x86::regs::rax, x86::regs::rcx);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                break;
-            }
-            case SHL: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.mov(x86::cl, x86::regs::rcx);
-                a.shl(x86::regs::rax, x86::cl);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                break;
-            }
-            case SHR: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.mov(x86::cl, x86::regs::rcx);
-                a.shr(x86::regs::rax, x86::cl);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                break;
-            }
-            case JMP: {
-                uint64_t addr = fetch64(pc);
-
-                if (addr < prog_size)
-                    a.jmp(labels[addr]);
-                break;
-            }
-            case CMP: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.cmp(x86::regs::rax, x86::regs::rcx);
-                break;
-            }
-            case JZ: {
-                uint64_t addr = fetch64(pc);
-
-                if (addr < prog_size)
-                    a.jz(labels[addr]);
-                break;
-            }
-            case JNZ: {
-                uint64_t addr = fetch64(pc);
-
-                if (addr < prog_size)
-                    a.jnz(labels[addr]);
-                break;
-            }
-            case JC: {
-                uint64_t addr = fetch64(pc);
-
-                if (addr < prog_size)
-                    a.jc(labels[addr]);
-                break;
-            }
-            case JNC: {
-                uint64_t addr = fetch64(pc);
-
-                if (addr < prog_size)
-                    a.jnc(labels[addr]);
-                break;
-            }
-            case STORE: {
-                uint8_t r = FETCH;
-
-                uint64_t addr = fetch64(pc);
-
-                if (addr < MEM_SIZE) {
-                    a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                    a.mov(x86::qword_ptr(x86::regs::rsi, addr), x86::regs::rax);
-                }
-                break;
-            }
-            case LDM: {
-                uint8_t r = FETCH;
-                uint64_t addr = fetch64(pc);
-
-                if (addr < MEM_SIZE) {
-                    a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rsi, addr));
-                    a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                }
-                break;
-            }
-            case JL: {
-                uint64_t addr = fetch64(pc);
-
-                if (addr < prog_size)
-                    a.jl(labels[addr]);
-                break;
-            }
-            case JLE: {
-                uint64_t addr = fetch64(pc);
-
-                if (addr < prog_size)
-                    a.jle(labels[addr]);
-                break;
-            }
-            case JB: {
-                uint64_t addr = fetch64(pc);
-
-                if (addr < prog_size)
-                    a.jbe(labels[addr]);
-                break;
-            }
-            case JBE: {
-                uint64_t addr = fetch64(pc);
-
-                if (addr < prog_size)
-                    a.jbe(labels[addr]);
-                break;
-            }
-            case JMP_REGV: {
-                std::cerr << "[Error]: jmp by register value is only interpreter feature\n";
-                a.pop(x86::regs::r15);
-                a.pop(x86::regs::r12);
-                a.mov(x86::regs::rax, INTERPRETER_ONLY_OPCODE);
-                a.ret();
-            }
-            case PUSH: {
-                uint8_t r = FETCH;
-                Label skip_ = a.new_anonymous_label("Stack_PUSH");
-                a.cmp(x86::regs::r11, STACK_SIZE);
-                a.jb(skip_);
-                a.pop(x86::regs::r15);
-                a.pop(x86::regs::r12);
-                a.mov(x86::regs::rax, STACK_OVERFLOW);
-                a.ret();
-                a.bind(skip_);
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::qword_ptr(x86::regs::rdx, x86::regs::r11, 3), x86::regs::rax);
-                a.inc(x86::regs::r11);
-                break;
-            }
-            case POP: {
-                uint8_t r = FETCH;
-                Label skip_ = a.new_anonymous_label("Stack_POP");
-                a.cmp(x86::regs::r11, 0);
-                a.jnz(skip_);
-                a.pop(x86::regs::r15);
-                a.pop(x86::regs::r12);
-                a.mov(x86::regs::rax, STACK_UNDERFLOW);
-                a.ret();
-                a.bind(skip_);
-                a.dec(x86::regs::r11);
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdx, x86::regs::r11, 3));
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-
-                break;
-            }
-            case CALL: {
-                uint64_t addr = fetch64(pc);
-
-                if (addr < prog_size) {
-                    Label ret_label = a.new_label();
-                    a.cmp(x86::regs::r12, CALL_STACK_SIZE);
-                    a.jae(ret_label);
-                    a.lea(x86::regs::r15, x86::ptr(ret_label));
-                    a.mov(x86::qword_ptr(x86::regs::r10, x86::regs::r12, 3), x86::regs::r15);
-                    a.inc(x86::regs::r12);
-                    a.jmp(labels[addr]);
-                    a.bind(ret_label);
-                }
-                break;
-            }
-            case RET: {
-                a.cmp(x86::regs::r12, 0);
-                Label skip_ = a.new_label();
-                a.jnz(skip_);
-                a.pop(x86::regs::r15);
-                a.pop(x86::regs::r12);
-                a.mov(x86::regs::rax, NO_RETURN_ADDRESS);
-                a.ret();
-                a.bind(skip_);
-                a.dec(x86::regs::r12);
-                a.mov(x86::regs::r15, x86::qword_ptr(x86::regs::r10, x86::regs::r12, 3));
-                a.jmp(x86::regs::r15);
-                break;
-            }
-            case FADD: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.movq(x86::regs::xmm0, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.movq(x86::regs::xmm1, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.addsd(x86::regs::xmm0, x86::regs::xmm1);
-                a.movq(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::xmm0);
-                break;
-            }
-            case FSUB: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.movq(x86::regs::xmm0, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.movq(x86::regs::xmm1, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.subsd(x86::regs::xmm0, x86::regs::xmm1);
-                a.movq(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::xmm0);
-                break;
-            }
-            case FMUL: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.movq(x86::regs::xmm0, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.movq(x86::regs::xmm1, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.mulsd(x86::regs::xmm0, x86::regs::xmm1);
-                a.movq(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::xmm0);
-                break;
-            }
-            case FDIV: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.movq(x86::regs::xmm1, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                Label skip_div = a.new_named_label("skip_div_by_zero");
-                a.xorpd(x86::regs::xmm0, x86::regs::xmm0);
-                a.ucomisd(x86::regs::xmm1, x86::regs::xmm0);
-                a.je(skip_div);
-                a.movq(x86::regs::xmm0, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.divsd(x86::regs::xmm0, x86::regs::xmm1);
-                a.movq(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::xmm0);
-                a.bind(skip_div);
-                break;
-            }
-            case COPY: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::qword_ptr(x86::regs::rdi, r2 * 8), x86::regs::rax);
-                break;
-            }
-            case SWAP: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.mov(x86::qword_ptr(x86::regs::rdi, r2 * 8), x86::regs::rax);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rcx);
-                break;
-            }
-            case FMA: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                uint8_t r3 = FETCH;
-                if (!features.has(CpuFeatures::X86::kFMA)) {
-                    if (this->warning_rt) {
-                        std::cerr << "[Warning]: fma doesnt supported on this machine, used emulation\n";
-                    }
-                    a.movq(x86::regs::xmm0, x86::qword_ptr(x86::regs::rdi, r * 8));
-                    a.movq(x86::regs::xmm1, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                    a.movq(x86::regs::xmm2, x86::qword_ptr(x86::regs::rdi, r3 * 8));
-                    a.mulsd(x86::regs::xmm0, x86::regs::xmm2);
-                    a.addsd(x86::regs::xmm0, x86::regs::xmm1);
-                } else {
-                    a.movq(x86::regs::xmm0, x86::qword_ptr(x86::regs::rdi, r * 8));
-                    a.movq(x86::regs::xmm1, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                    a.movq(x86::regs::xmm2, x86::qword_ptr(x86::regs::rdi, r3 * 8));
-                    a.vfmadd132sd(x86::regs::xmm0, x86::regs::xmm1, x86::regs::xmm2);
-                }
-                a.movq(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::xmm0);
-                break;
-            }
-            case LTF: {
-                uint8_t r = FETCH;
-                uint64_t val = fetch64(pc);
-
-                a.movabs(x86::regs::rax, val);
-                a.cvtsi2sd(x86::regs::xmm0, x86::regs::rax);
-                a.movq(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::xmm0);
-                break;
-            }
-            case FTL: {
-                uint8_t r = FETCH;
-                a.movq(x86::regs::xmm0, x86::qword_ptr(x86::regs::rdi, r * 8));
-                if (!features.has(CpuFeatures::X86::kAVX512_F)) {
-                    if (warning_rt) {
-                        std::cerr
-                            << "[Warning]: Host cpu doesnt have AVX-512 for FTL instuction, used SSE2-cvttsd2si\n";
-                    }
-                    a.cvttsd2si(x86::regs::rax, x86::regs::xmm0);
-                    a.test(x86::regs::rax, x86::regs::rax);
-                    Label done = a.new_anonymous_label("done");
-                    a.jns(done);
-                    a.add(x86::regs::rax, 9223372036854775808ULL);
-                    a.bind(done);
-                } else {
-                    a.vcvttsd2usi(x86::regs::rax, x86::regs::xmm0);
-                }
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                break;
-            }
-            case NOT: {
-                uint8_t r = FETCH;
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.not_(x86::regs::rax);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                break;
-            }
-            case ROR: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.and_(x86::regs::rcx, 63);
-                a.mov(x86::regs::cl, x86::regs::rcx);
-                a.ror(x86::regs::rax, x86::regs::cl);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                break;
-            }
-            case ROL: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.and_(x86::regs::rcx, 63);
-                a.mov(x86::regs::cl, x86::regs::rcx);
-                a.rol(x86::regs::rax, x86::regs::cl);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                break;
-            }
-            case ARX: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-                uint8_t r3 = FETCH;
-                uint8_t r4 = FETCH;
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.mov(x86::regs::r8, x86::qword_ptr(x86::regs::rdi, r3 * 8));
-                a.mov(x86::regs::r9, x86::qword_ptr(x86::regs::rdi, r4 * 8));
-                a.and_(x86::regs::r8, 63);
-                a.add(x86::regs::rax, x86::regs::rcx);
-                a.mov(x86::regs::cl, x86::regs::r8b);
-                a.rol(x86::regs::rax, x86::regs::cl);
-                a.xor_(x86::regs::rax, x86::regs::r9);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                break;
-            }
-            case STORX: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.shl(x86::regs::rcx, 3);
-                a.cmp(x86::regs::rcx, MEM_SIZE);
-                Label l = a.new_anonymous_label("OUT_OF_BOUNDS_SKIP");
-                a.jb(l);
-                a.pop(x86::regs::r15);
-                a.pop(x86::regs::r12);
-                a.mov(x86::regs::rax, OUT_OF_BOUND_MEMORY_ACCESS_WRITE);
-                a.ret();
-                a.bind(l);
-                a.mov(x86::qword_ptr(x86::regs::rsi, x86::regs::rcx, 0), x86::regs::rax);
-
-                break;
-            }
-            case LDMX: {
-                uint8_t r = FETCH;
-                uint8_t r2 = FETCH;
-
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rdi, r * 8));
-                a.mov(x86::regs::rcx, x86::qword_ptr(x86::regs::rdi, r2 * 8));
-                a.shl(x86::regs::rcx, 3);
-                a.cmp(x86::regs::rcx, MEM_SIZE);
-                Label l = a.new_anonymous_label("OUT_OF_BOUNDS_SKIP");
-                a.jb(l);
-                a.pop(x86::regs::r15);
-                a.pop(x86::regs::r12);
-                a.mov(x86::regs::rax, OUT_OF_BOUND_MEMORY_ACCESS_READ);
-                a.ret();
-                a.bind(l);
-                a.mov(x86::regs::rax, x86::qword_ptr(x86::regs::rsi, x86::regs::rcx, 0));
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-
-                break;
-            }
-            case LDZERO: {
-                uint8_t r = FETCH;
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), 0);
-                break;
-            }
-            case PRINT_REG: {
-                uint8_t r = FETCH;
-                a.push(x86::regs::rdi);
-                a.mov(x86::regs::rdi, x86::qword_ptr(x86::regs::rdi, r * 8));
-
-                a.mov(x86::regs::rax, (uint64_t)(void *)print);
-                a.call(x86::regs::rax);
 
 
-                a.pop(x86::regs::rdi);
-                ;
-                break;
-            }
-            case INPUT_REG: {
-                uint8_t r = FETCH;
-                a.push(x86::regs::rdi);
-                a.mov(x86::regs::rdi, x86::qword_ptr(x86::regs::rdi, r * 8));
-
-                a.mov(x86::regs::rax, (uint64_t)(void *)input);
-                a.call(x86::regs::rax);
-                a.pop(x86::regs::rdi);
-                a.mov(x86::qword_ptr(x86::regs::rdi, r * 8), x86::regs::rax);
-                break;
-            }
-            case HLT: {
-                a.pop(x86::regs::r15);
-                a.pop(x86::regs::r12);
-                a.xor_(x86::regs::rax, x86::regs::rax);
-                a.ret();
-                break;
-            }
-            default: {
-                std::cerr << "[Error]: Unknown instruction '" << (int)this->memory[pc] << "', stopping execution...\n";
-                pc = 0;
-                return;
-            }
-        }
-    }
-    a.finalize();
-    if (this->verbose)
-        std::cout << logger.data();
-    code.set_logger(nullptr);
-}
-
-int NowaVM::interpret(const uint32_t &ip) {
+int archm64::interpret(const uint32_t &ip) {
     uint8_t i = 0;
     this->pc = ip;
     while (pc < prog_size) {
@@ -593,7 +42,7 @@ int NowaVM::interpret(const uint32_t &ip) {
             case NOOP:
                 continue;
                 break;
-            case LD: {
+            case MV: {
                 uint8_t r = FETCH;
                 uint64_t val = fetch64(pc);
 
@@ -616,6 +65,21 @@ int NowaVM::interpret(const uint32_t &ip) {
                 __int128_t res = (this->reg[r] - this->reg[r2]);
                 if (res < 0)
                     cf = true;
+                break;
+            }
+            case NEG: {
+                uint8_t r = FETCH;
+                this->reg[r] = 0 - this->reg[r];
+                break;
+            }
+            case INC: {
+                uint8_t r = FETCH;
+                this->reg[r]++;
+                break;
+            }
+            case DEC: {
+                uint8_t r = FETCH;
+                this->reg[r]--;
                 break;
             }
             case MUL: {
@@ -811,7 +275,7 @@ int NowaVM::interpret(const uint32_t &ip) {
                 }
                 break;
             }
-            case JMP_REGV: {
+            case JMPR: {
                 uint8_t r = FETCH;
                 uint64_t addr = this->reg[r];
 
@@ -991,11 +455,35 @@ int NowaVM::interpret(const uint32_t &ip) {
                 this->reg[r] = 0;
                 break;
             }
+            case RINB: {
+                uint8_t r = FETCH;
+                uint8_t port = FETCH;
+                switch(port) {
+                    // STDIN
+                    case 0: {
+                        this->reg[r] = (uint8_t)input();
+                        break;
+                    }
+                }
+                break;
+            }
+            case WOUTB: {
+                uint8_t r = FETCH;
+                uint8_t port = FETCH;
+                switch(port) {
+                    // STDOUT
+                    case 0: {
+                        print(this->reg[r]);
+                        break;
+                    }
+                }
+                break;
+            }
             case EXTENSION: {
                 uint8_t n = FETCH;
                 [[likely]]
                 if(n==1) {
-                    runExtension_VEXT(this->pc++);
+                    runExtension_DuoV(this->pc++);
                 }
                 break;
             }
@@ -1003,7 +491,7 @@ int NowaVM::interpret(const uint32_t &ip) {
                 return 0;
             }
             default: {
-                std::cerr << "[Error]: Unknown instruction '" << (int)this->memory[pc] << "', stopping execution...\n";
+                std::cerr << "[Error]: Unknown instruction '" << std::hex <<  (int)this->memory[pc] << "', stopping execution...\n";
                 pc = 0;
                 return UNKNOWN_ERROR;
             }
@@ -1013,24 +501,24 @@ int NowaVM::interpret(const uint32_t &ip) {
 }
 
 
-bool NowaVM::qual_bytecode(uint64_t start, uint64_t end, const uint8_t bytecode[]) {
+bool archm64::qual_bytecode(uint64_t start, uint64_t end, const uint8_t bytecode[]) {
     if (end >= prog_size)
         return false;
     return std::memcmp(this->memory.data() + start, bytecode, end - start) == 0;
 }
-void NowaVM::analyzer(std::vector<uint8_t> &prog) {
+void archm64::analyzer(std::vector<uint8_t> &prog) {
     uint64_t size = prog.size();
     for (uint64_t i = 0; i < size;) {
-        if (prog[i] == LD && i + 23 < size && prog[i + 10] == LD &&
+        if (prog[i] == MV && i + 23 < size && prog[i + 10] == MV &&
             (prog[i + 20] == ADD || prog[i + 20] == SUB || prog[i + 20] == MUL || prog[i + 20] == DIV ||
              prog[i + 20] == IMUL || prog[i + 20] == IDIV || prog[i + 20] == XOR_ || prog[i + 20] == AND_ ||
              prog[i + 20] == OR_)) {
-            // ld r0, imm1(8)
-            // ld r1, imm2(8)
+            // mv r0, imm1(8)
+            // mv r1, imm2(8)
             // add, r0, r1
             // ->
-            // ld, r0, imm1+imm2
-            // ld, r1, imm2
+            // mv, r0, imm1+imm2
+            // mv, r1, imm2
             // (constant folding)
 
             std::cout << "started constan folding\n";
@@ -1120,23 +608,21 @@ void NowaVM::analyzer(std::vector<uint8_t> &prog) {
             i++;
     }
 }
-int NowaVM::res() {
-    Func fn;
-    Error err = rt.add(&fn, &code);
-    int res = fn(this->reg, this->memory.data(), this->stack.data(), this->callstack.data());
-    rt.release(fn);
-    return res;
-}
-void NowaVM::load_program(const std::vector<uint8_t> &prog) {
-    std::memcpy(memory.data(), prog.data(), memory.size());
+
+bool archm64::load_program(const std::vector<uint8_t> &prog) {
+    if (prog.size() > memory.size())
+        return false;
+
+    std::memcpy(memory.data(), prog.data(), prog.size());
     prog_size = prog.size();
+    return true;
 }
-void NowaVM::register_dump() {
-    std::cout << "NowaVM register dump(Zero-value registers not printed):\n";
-    for (uint16_t i = 0; i < 256; i++) {
+void archm64::register_dump() {
+    std::cout << "archm64 register dump(Zero-value registers not printed):\n";
+    for (uint16_t i = 0; i < 32; i++) {
         auto val = this->reg[i];
         if (val != 0) {
-            std::cout << "R" << i << " = " << std::hex << val << std::hex << ' ';
+            std::cout << "R" << i << " = " << std::dec << val << std::dec << ' ';
             if (i != 0 && (i % 8) == 0)
                 std::cout << '\n';
         }
@@ -1145,45 +631,45 @@ void NowaVM::register_dump() {
     return;
 }
 
-void NowaVM::runExtension_VEXT(const uint32_t& ip) {
+void archm64::runExtension_DuoV(const uint32_t& ip) {
     const uint8_t opcode = memory[ip];
     switch(opcode) {
-        case VLDQW: {
+        case VMVQW: {
             uint8_t r = FETCH;
             int64_t value = static_cast<int64_t>(fetch64(pc));
             vreg[r].as_i64[0] = value;
             return;
         } 
-        case VLDDW: {
+        case VMVDW: {
             uint8_t r = FETCH;
             int32_t value = static_cast<int32_t>(fetch32(pc));
             vreg[r].as_i32[0] = value;
             return;
         }
-        case VLDW: {
+        case VMVW: {
             uint8_t r = FETCH;
             int16_t value = static_cast<int16_t>(fetch16(pc));
             vreg[r].as_i16[0] = value;
             return;
         }
-        case VLD: {
+        case VMV: {
             uint8_t r = FETCH;
             vreg[r].as_u8[0] = FETCH;
             return;
         }
-        case VLDSP: {
+        case VMVSP: {
             uint8_t r = FETCH;
             float value = std::bit_cast<float>(fetch32(pc));
             vreg[r].as_f32[0] = value;
             return;
         }
-        case VLDDP: {
+        case VMVDP: {
             uint8_t r = FETCH;
             double value = std::bit_cast<double>(fetch64(pc));
             vreg[r].as_f64[0] = value;
             return;
         }
-        case VLDLQW: {
+        case VMVLQW: {
             uint8_t r = FETCH;
             int64_t value = static_cast<int64_t>(fetch64(pc));
             uint8_t n = FETCH % 2;

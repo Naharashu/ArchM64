@@ -5,11 +5,11 @@ if [ "$PREFIX" = "/data/data/com.termux/files/usr" ]; then
 fi
 source /etc/os-release
 if [ "$ID" = "ubuntu" ] || [ "$ID" = "debian" ]; then
-	sudo apt -y install git asmjit clang make
+	sudo apt -y install git clang make
 elif [ "$ID" = "arch" ]; then
-	yay -S git asmjit clang make
+	yay -S git clang make
 elif [ "$ID" = "fedora" ]; then
-	sudo dnf -y install git asmjit clang make
+	sudo dnf -y install git clang make
 else
 	echo "Unknown linux distro, stopping..."
 	exit 1

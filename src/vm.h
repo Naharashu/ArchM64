@@ -2,14 +2,6 @@
 #define NANOVM_H
 
 #include <algorithm>
-#include <asmjit/core/codeholder.h>
-#include <asmjit/core/cpuinfo.h>
-#include <asmjit/core/jitruntime.h>
-#include <asmjit/core/logger.h>
-#include <asmjit/core/operand.h>
-#include <asmjit/x86/x86assembler.h>
-#include <asmjit/x86/x86operand.h>
-#include <asmjit/x86.h>
 #include <bit>
 #include <cstdint>
 #include <array>
@@ -19,14 +11,12 @@
 #include <vector>
 #include "error_codes.h"
 
-#define MEM_SIZE 65536
-#define STACK_SIZE 4096
-#define CALL_STACK_SIZE 2048
+#define MEM_SIZE (1024 * 1024 * 32)
+#define STACK_SIZE (1024 * 1024)
+#define CALL_STACK_SIZE (512 * 512)
 #define FETCH (this->memory[this->pc++])
 
 #include "common.h"
-
-using namespace asmjit;
 
 
 #include <cstdint>
@@ -57,28 +47,23 @@ struct vecreg {
 
 
 
-class NowaVM {
+class archm64 {
     public:
     typedef int (*Func)(void* regs, void* mem, void* stack, void* callstack);
 
-    JitRuntime rt;
-    CodeHolder code;
     
 
     std::array<uint8_t, MEM_SIZE> memory;
     std::array<uint64_t, STACK_SIZE> stack;
     std::array<uint64_t, CALL_STACK_SIZE> callstack;
 
-    // INTERPRETER ONLY 
     uint64_t sp=0;
     uint64_t csp = 0;
     bool zf = false;
     bool less = false;
     bool bigger = false;
     bool cf = false;
-    // ----------------
-
-    uint64_t reg[256];
+    uint64_t reg[32];
     vecreg vreg[16];
     uint64_t pc=0;
     uint64_t prog_size = 0;
@@ -87,7 +72,7 @@ class NowaVM {
     bool warning_rt=false;
 
 
-    NowaVM() {
+    archm64() {
         for(uint64_t &x : reg) x = 0; 
         for(uint8_t &y : memory) y = 0;
     }
@@ -137,26 +122,22 @@ class NowaVM {
     }
 
 
-    void run(uint32_t ip);
-
     int interpret(const uint32_t &ip);
 
-    void runExtension_VEXT(const uint32_t &ip);
+    void runExtension_DuoV(const uint32_t &ip);
 
     bool qual_bytecode(uint64_t start, uint64_t end, const uint8_t bytecode[]);
 
 
     void analyzer(std::vector<uint8_t> &prog);
 
-    int res();
-
-    void load_program(const std::vector<uint8_t> &prog);
+    bool load_program(const std::vector<uint8_t> &prog);
 
     void register_dump();
 
 
 
-    ~NowaVM() {
+    ~archm64() {
         
     }
 };
