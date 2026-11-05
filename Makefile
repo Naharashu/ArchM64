@@ -39,6 +39,7 @@ testing: $(CXX_OBJECTS)
 	$(CXX) $(CXX_FLAGS_TESTING) $(CXX_OBJECTS) -o archm64
 
 build/%.o: %.cpp
+	@mkdir -p build
 	$(CXX) $(CXX_FLAGS) -c $< -o $@  
 
 install:

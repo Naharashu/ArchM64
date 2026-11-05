@@ -3,6 +3,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <thread>
 #include <utility>
 
 double add_double(double a, double b) {
@@ -333,6 +334,74 @@ int archm64::interpret(const uint32_t &ip) {
                 }
                 break;
             }
+            case BCALL: {
+                if(user_mode) {
+                    pc = exceptions[PE];
+                    break;
+                }
+                uint8_t n = FETCH;
+                switch(n) {
+                    case 0: {
+                        this->reg[0] = 0xF01; // BIOS version
+                        break;
+                    }
+                    case 1: {
+                        std::exit(42);
+                    }
+                    case 2: {
+                        return 0; // shutdown
+                    }
+                    case 3: {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(this->reg[0])); // sleep
+                        break;
+                    }
+                    case 4: {
+                        const auto now = std::chrono::system_clock::now();
+
+                        const auto duration = now.time_since_epoch();
+                        
+                        auto seconds = std::chrono::duration_cast<std::chrono::seconds>(duration).count();
+
+                        this->reg[0] = seconds; // rtc
+                        break;
+                    }
+                    case 5: {
+                        // disk_read 
+                        // r31 disk_no
+                        // r30 lba
+                        // r29(lo 32bits) n
+                        // r28 starting address 
+                        // r0 output (0 - success, 1 - error)
+                        int res = disk_pool[this->reg[31]%disk_count+1].read(reg[30], reg[29], static_cast<void*>(memory.data()+reg[28]));
+                        reg[0] = res;
+                        break;
+                    }
+                    case 6: {
+                        // disk_write
+                        // r31 disk_no
+                        // r30 lba
+                        // r29(lo 32 bits) n
+                        // r28 starting address
+                        // r0 output (0 - success, 1 - error)
+                        int res = disk_pool[this->reg[31]%disk_count+1].write(reg[30], reg[29], static_cast<void*>(memory.data()+reg[28]));
+                        reg[0] = res;
+                        break;
+                    }
+                    case 7: {
+                        // disk_flush
+                        // r31 disk_no
+                        disk_pool[this->reg[31]%disk_count+1].flush();
+                        break;
+                    }
+                    case 8: {
+                        // disk_count
+                        // r0 output
+                        reg[0] = disk_count;
+                        break;
+                    }
+                }
+                break;
+            }
             case FADD: {
                 uint8_t r = FETCH;
                 uint8_t r2 = FETCH;
@@ -362,6 +431,7 @@ int archm64::interpret(const uint32_t &ip) {
                 uint8_t r2 = FETCH;
                 double left = std::bit_cast<double>(this->reg[r]);
                 double right = std::bit_cast<double>(this->reg[r2]);
+                //if(right==0)
                 this->reg[r] = std::bit_cast<uint64_t>(divide_double(left, right));
                 break;
             }
@@ -484,6 +554,19 @@ int archm64::interpret(const uint32_t &ip) {
                 [[likely]]
                 if(n==1) {
                     runExtension_DuoV(this->pc++);
+                }
+                break;
+            }
+            case SEVT: {
+                uint8_t r = FETCH;
+                const std::array<uint8_t, 7> exception_types = {DZ, ILI, PMW, PMR, PMX, SOF, PE};
+                const uint64_t table_addr = reg[r];
+                if (table_addr > prog_size || prog_size - table_addr < exception_types.size() * sizeof(uint64_t)) {
+                    return OUT_OF_BOUND_MEMORY_ACCESS_READ;
+                }
+                for (uint64_t index = 0; index < exception_types.size(); index++) {
+                    uint64_t entry_addr = table_addr + index * sizeof(uint64_t);
+                    exceptions[exception_types[index]] = fetch64(entry_addr);
                 }
                 break;
             }

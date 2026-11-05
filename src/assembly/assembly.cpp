@@ -56,48 +56,50 @@ std::unordered_map<std::string, std::string> opcodes = {
     {"neg", "0x30"}, {"NEG", "0x30"},
     {"inc", "0x31"}, {"INC", "0x31"},
     {"dec", "0x32"}, {"DEC", "0x32"},
-    {"vaddqw", "0x33"}, {"VADDQW", "0x33"},
-    {"vsubqw", "0x34"}, {"VSUBQW", "0x34"},
-    {"vdivqw", "0x35"}, {"VDIVQW", "0x35"},
-    {"vmulqw", "0x36"}, {"VMULQW", "0x36"},
-    {"vcmp", "0x37"}, {"VCMP", "0x37"},
-    {"vshlqw", "0x38"}, {"VSHLQW", "0x38"},
-    {"vshrqw", "0x39"}, {"VSHRQW", "0x39"},
-    {"vxor", "0x3A"}, {"VXOR", "0x3A"},
-    {"vand", "0x3B"}, {"VAND", "0x3B"},
-    {"vor", "0x3C"}, {"VOR", "0x3C"},
-    {"vcopy", "0x3D"}, {"VCOPY", "0x3D"},
-    {"vswap", "0x3E"}, {"VSWAP", "0x3E"},
-    {"vmvqw", "0x3F"}, {"VMVQW", "0x3F"},
-    {"vmvdw", "0x40"}, {"VMVDW", "0x40"},
-    {"vmvw", "0x41"}, {"VMVW", "0x41"},
-    {"vmv", "0x42"}, {"VMV", "0x42"},
-    {"vmvsp", "0x43"}, {"VMVSP", "0x43"},
-    {"vmvdp", "0x44"}, {"VMVDP", "0x44"},
-    {"vmvmxqw", "0x45"}, {"VMVMXQW", "0x45"},
-    {"vmvlqw", "0x46"}, {"VMVLQW", "0x46"},
-    {"vnot", "0x47"}, {"VNOT", "0x47"},
-    {"vadddw", "0x48"}, {"VADDQW", "0x48"},
-    {"vsubdw", "0x49"}, {"VSUBQW", "0x49"},
-    {"vdivdw", "0x4A"}, {"VDIVQW", "0x4A"},
-    {"vmuldw", "0x4B"}, {"VMULQW", "0x4B"},
-    {"vaddw", "0x4C"}, {"VADDQW", "0x4C"},
-    {"vsubw", "0x4D"}, {"VSUBQW", "0x4D"},
-    {"vdivw", "0x4E"}, {"VDIVQW", "0x4E"},
-    {"vmulw", "0x4F"}, {"VMULQW", "0x4F"},
-    {"vadd", "0x50"}, {"VADDQW", "0x50"},
-    {"vsub", "0x51"}, {"VSUBQW", "0x51"},
-    {"vdiv", "0x52"}, {"VDIVQW", "0x52"},
-    {"vmul", "0x53"}, {"VMULQW", "0x53"},
-    {"vaddsp", "0x54"}, {"VADDSP", "0x54"},
-    {"vsubsp", "0x55"}, {"VSUBSP", "0x55"},
-    {"vdivsp", "0x56"}, {"VDIVSP", "0x56"},
-    {"vmulsp", "0x57"}, {"VMULSP", "0x57"},
-    {"vadddp", "0x58"}, {"VADDDP", "0x58"},
-    {"vsubdp", "0x59"}, {"VSUBDP", "0x59"},
-    {"vdivdp", "0x5A"}, {"VDIVDP", "0x5A"},
-    {"vmuldp", "0x5B"}, {"VMULDP", "0x5B"},
-    {"vstregqw", "0x5C"}, {"VMSTREGQW", "0x5C"},
+    {"bcall", "0x34"}, {"BCALL", "0x34"},
+    {"sevt", "0x35"}, {"SEVT", "0x35"},
+    {"vaddqw", "0xFE33"}, {"VADDQW", "0xFE33"},
+    {"vsubqw", "0xFE34"}, {"VSUBQW", "0xFE34"},
+    {"vdivqw", "0xFE35"}, {"VDIVQW", "0xFE35"},
+    {"vmulqw", "0xFE36"}, {"VMULQW", "0xFE36"},
+    {"vcmp", "0xFE37"}, {"VCMP", "0xFE37"},
+    {"vshlqw", "0xFE38"}, {"VSHLQW", "0xFE38"},
+    {"vshrqw", "0xFE39"}, {"VSHRQW", "0xFE39"},
+    {"vxor", "0xFE3A"}, {"VXOR", "0xFE3A"},
+    {"vand", "0xFE3B"}, {"VAND", "0xFE3B"},
+    {"vor", "0xFE3C"}, {"VOR", "0xFE3C"},
+    {"vcopy", "0xFE3D"}, {"VCOPY", "0xFE3D"},
+    {"vswap", "0xFE3E"}, {"VSWAP", "0xFE3E"},
+    {"vmvqw", "0xFE3F"}, {"VMVQW", "0xFE3F"},
+    {"vmvdw", "0xFE40"}, {"VMVDW", "0xFE40"},
+    {"vmvw", "0xFE41"}, {"VMVW", "0xFE41"},
+    {"vmv", "0xFE42"}, {"VMV", "0xFE42"},
+    {"vmvsp", "0xFE43"}, {"VMVSP", "0xFE43"},
+    {"vmvdp", "0xFE44"}, {"VMVDP", "0xFE44"},
+    {"vmvmxqw", "0xFE45"}, {"VMVMXQW", "0xFE45"},
+    {"vmvlqw", "0xFE46"}, {"VMVLQW", "0xFE46"},
+    {"vnot", "0xFE47"}, {"VNOT", "0xFE47"},
+    {"vadddw", "0xFE48"}, {"VADDQW", "0xFE48"},
+    {"vsubdw", "0xFE49"}, {"VSUBQW", "0xFE49"},
+    {"vdivdw", "0xFE4A"}, {"VDIVQW", "0xFE4A"},
+    {"vmuldw", "0xFE4B"}, {"VMULQW", "0xFE4B"},
+    {"vaddw", "0xFE4C"}, {"VADDQW", "0xFE4C"},
+    {"vsubw", "0xFE4D"}, {"VSUBQW", "0xFE4D"},
+    {"vdivw", "0xFE4E"}, {"VDIVQW", "0xFE4E"},
+    {"vmulw", "0xFE4F"}, {"VMULQW", "0xFE4F"},
+    {"vadd", "0xFE50"}, {"VADDQW", "0xFE50"},
+    {"vsub", "0xFE51"}, {"VSUBQW", "0xFE51"},
+    {"vdiv", "0xFE52"}, {"VDIVQW", "0xFE52"},
+    {"vmul", "0xFE53"}, {"VMULQW", "0xFE53"},
+    {"vaddsp", "0xFE54"}, {"VADDSP", "0xFE54"},
+    {"vsubsp", "0xFE55"}, {"VSUBSP", "0xFE55"},
+    {"vdivsp", "0xFE56"}, {"VDIVSP", "0xFE56"},
+    {"vmulsp", "0xFE57"}, {"VMULSP", "0xFE57"},
+    {"vadddp", "0xFE58"}, {"VADDDP", "0xFE58"},
+    {"vsubdp", "0xFE59"}, {"VSUBDP", "0xFE59"},
+    {"vdivdp", "0xFE5A"}, {"VDIVDP", "0xFE5A"},
+    {"vmuldp", "0xFE5B"}, {"VMULDP", "0xFE5B"},
+    {"vstregqw", "0xFE5C"}, {"VMSTREGQW", "0xFE5C"},
     {"ext", "0xFE"}, {"EXTENSION", "0xFE"},
     {"hlt", "0xFF"}, {"HLT", "0xFF"},
 };
@@ -114,9 +116,9 @@ static bool is_vreg_name(const std::string &id)
 static bool is_DuoV_opcode_value(const std::string &value)
 {
     static const std::unordered_set<std::string> DuoV_values = {
-        "0x33", "0x34", "0x35", "0x36", "0x37", "0x38", "0x39",
-        "0x3A", "0x3B", "0x3C", "0x3D", "0x3E", "0x3F", "0x40",
-        "0x41", "0x42", "0x43", "0x44", "0x45"
+        "0xFE33", "0xFE34", "0xFE35", "0xFE36", "0xFE37", "0xFE38", "0xFE39",
+        "0xFE3A", "0xFE3B", "0xFE3C", "0xFE3D", "0xFE3E", "0xFE3F", "0xFE40",
+        "0xFE41", "0xFE42", "0xFE43", "0xFE44", "0xFE45"
     };
     return DuoV_values.contains(value);
 }
@@ -591,11 +593,13 @@ std::vector<uint8_t> assembly::compile()
                 consume();
                 continue;
             }
-            if (is_DuoV_opcode_value(id))
+            const bool is_bcall_immediate = id == "0x34" && indx + 1 < lexed.size() &&
+                                            lexed[indx + 1].t == INT;
+            if (is_DuoV_opcode_value(id) && !is_bcall_immediate)
             {
                 compiled.emplace_back(0xFE);
                 compiled.emplace_back(0x01);
-                compiled.emplace_back(std::stoul(id, 0, 16));
+                compiled.emplace_back(std::stoul(id, 0, 16)&0xFF);
                 consume();
                 continue;
             }

@@ -1,10 +1,9 @@
 _start:
-	vmvqw vr0 41
-	vmvqw vr1 1
-	vaddqw vr0 vr1
-	mv r0 3.14
-	mv r1 0.01
-	fadd r0 r1
-	mv r0 65
-	woutb r0 0
+	mv r31 0
+	mv r30 0
+	mv r29 1
+	mv r28 1000
+	bcall 5
+	ldm r1 1000
+	woutb r1 0
  	hlt

@@ -8,8 +8,10 @@
 #include <cstdio>
 #include <cstring>
 #include <iostream>
+#include <unordered_map>
 #include <vector>
 #include "error_codes.h"
+#include "disk_driver/disk.h"
 
 #define MEM_SIZE (1024 * 1024 * 32)
 #define STACK_SIZE (1024 * 1024)
@@ -70,11 +72,24 @@ class archm64 {
     bool verbose=false;
     bool opt=false;
     bool warning_rt=false;
+    bool user_mode=false;
+
+    disk disk_pool[8];
+    int disk_count = 0;
+
+    std::unordered_map<uint8_t, uint64_t> exceptions;
 
 
     archm64() {
         for(uint64_t &x : reg) x = 0; 
         for(uint8_t &y : memory) y = 0;
+        exceptions[DZ] = 9;
+        exceptions[ILI] = 9;
+        exceptions[PMW] = 9;
+        exceptions[PMR] = 9;
+        exceptions[PMX] = 9;
+        exceptions[SOF] = 9;
+        exceptions[PE] = 9;
     }
 
     std::array<uint8_t, 8> slice64(uint64_t i) {

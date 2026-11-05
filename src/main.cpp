@@ -48,7 +48,8 @@ int main(int argc, char** argv) {
         << "-o - sets name for output binary file\n"
         << "-opt - optimize bytecode\n"
         << "-fno-entry0 - not include entry0.asm\n"
-        << "-fno-sym - doesnt generates .sym file\n";
+        << "-fno-sym - doesnt generates .sym file\n"
+        << "-d [filename] - connect disk to vm\n";
         return 0;
     }
     auto vm = std::make_unique<archm64>();
@@ -70,6 +71,20 @@ int main(int argc, char** argv) {
             if(i+1<argc) output_file_name=argv[i+1];
             else {
                 std::cerr << "[Error]: Output file name not specified(example: -o out.bin)\n";
+                return 1;
+            }
+            i++;
+        }
+        else if(strcmp(argv[i], "-d")==0) {
+            if(i+1<argc) {
+                int ret = vm->disk_pool[vm->disk_count++].open(argv[i+1]);
+                if(ret>0) {
+                    std::cerr << "File " << argv[i+1] << " not found\n";
+                    return 1;
+                }
+            }
+            else {
+                std::cerr << "[Error]: Input file name not specified(example: -d disk.img)\n";
                 return 1;
             }
             i++;

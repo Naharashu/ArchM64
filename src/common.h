@@ -56,6 +56,8 @@
 #define INC 0x31
 #define DEC 0x32
 #define CPUID 0x33
+#define BCALL 0x34
+#define SEVT 0x35 // Set Exception Vector Table address
 
 // SIMD 128 bit ( Arch-M64 DuoV)
 
@@ -105,6 +107,16 @@
 #define EXTENSION 0xFE
 
 #define HLT 0xFF
+
+// Exceptions
+
+#define DZ 0x01 // Division by zero
+#define ILI 0x02 // Illegal instruction
+#define PMW 0x03 // Write to protected memory
+#define PMR 0x04 // Read of protected memory
+#define PMX 0x05 // Execution of protected memory
+#define SOF 0x06 // CPU stack overflow
+#define PE 0x07 // Privilege error
 
 inline void replaceSubstring(std::string& text, const std::string &a,  const std::string& b) {
   unsigned long long pos = 0;
