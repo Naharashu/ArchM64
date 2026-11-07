@@ -13,18 +13,24 @@ __exception_vectors__:
     __exception_pmx_handler__
     __exception_sof_handler__
     __exception_pe_handler__
+    __exception_pf_handler__
+    __exception_df_handler__
 
 __exception_dz_handler__:
-    hlt
+    eret
 __exception_ili_handler__:
-    hlt
+    eret
 __exception_pmw_handler__:
-    hlt
+    eret
 __exception_pmr_handler__:
-    hlt
+    eret
 __exception_pmx_handler__:
-    hlt
+    eret
 __exception_sof_handler__:
-    hlt
+    eret
 __exception_pe_handler__:
-    hlt
+    eret
+__exception_pf_handler__:
+    eret
+__exception_df_handler__:
+    eret

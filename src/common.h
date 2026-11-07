@@ -58,6 +58,10 @@
 #define CPUID 0x33
 #define BCALL 0x34
 #define SEVT 0x35 // Set Exception Vector Table address
+#define ERET 0x36 // Exception Return
+#define MV8 0x37
+#define MV16 0x38
+#define MV32 0x39
 
 // SIMD 128 bit ( Arch-M64 DuoV)
 
@@ -71,8 +75,8 @@
 #define VXOR 0x3A
 #define VAND 0x3B
 #define VOR 0x3C
-#define VSWAP 0x3E
-#define VCOPY 0x3D
+#define VSWAP 0x3D
+#define VCOPY 0x3E
 #define VMVQW 0x3F
 #define VMVDW 0x40
 #define VMVW 0x41
@@ -117,6 +121,8 @@
 #define PMX 0x05 // Execution of protected memory
 #define SOF 0x06 // CPU stack overflow
 #define PE 0x07 // Privilege error
+#define PF 0x08 // Page Fault
+#define DF 0x09 // Double Fault
 
 inline void replaceSubstring(std::string& text, const std::string &a,  const std::string& b) {
   unsigned long long pos = 0;

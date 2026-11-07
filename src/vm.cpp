@@ -94,10 +94,11 @@ int archm64::interpret(const uint32_t &ip) {
                 uint8_t r = FETCH;
                 uint8_t r2 = FETCH;
                 if (this->reg[r2] == 0) {
-                    this->reg[r] = 0;
+                    exception_push(DZ);
                     if (warning_rt) {
                         std::cerr << "[Warning]: division by zero is undefined, value of r" << r << " set to 0\n";
                     }
+                    break;
                 }
                 this->reg[r] = (this->reg[r] / this->reg[r2]);
                 break;
@@ -112,10 +113,11 @@ int archm64::interpret(const uint32_t &ip) {
                 uint8_t r = FETCH;
                 uint8_t r2 = FETCH;
                 if (this->reg[r2] == 0) {
-                    this->reg[r] = 0;
+                    exception_push(DZ);
                     if (warning_rt) {
                         std::cerr << "[Warning]: division by zero is undefined, value of r" << r << " set to 0\n";
                     }
+                    break;
                 }
                 this->reg[r] = (uint64_t)((int64_t)this->reg[r] / (int64_t)this->reg[r2]);
                 break;
@@ -289,34 +291,31 @@ int archm64::interpret(const uint32_t &ip) {
             }
             case PUSH: {
                 uint8_t r = FETCH;
-                if (sp < STACK_SIZE) {
-                    stack[sp++] = this->reg[r];
-                } else {
+                if (sp < STACK_BASE + 7) {
                     return STACK_OVERFLOW;
                 }
+                push64(sp, reg[r]);
                 break;
             }
             case POP: {
                 uint8_t r = FETCH;
-                if (sp != 0) {
-                    this->reg[r] = stack[--sp];
-                } else {
+                if (sp == MEM_SIZE - 1) {
                     return STACK_UNDERFLOW;
                 }
+                reg[r] = pop64(sp);
                 break;
             }
             case CALL: {
                 uint64_t addr = fetch64(pc);
 
                 if (addr < prog_size) {
-                    if (csp < CALL_STACK_SIZE) {
-                        callstack[csp++] = pc;
-                        pc = addr;
-                        if (verbose)
-                            std::cout << "[Info]: calling address " << addr << '\n';
-                    } else {
+                    if (sp < STACK_BASE + 7) {
                         return CALL_STACK_OVERFLOW;
                     }
+                    push64(sp, pc);
+                    pc = addr;
+                    if (verbose)
+                        std::cout << "[Info]: calling address " << addr << '\n';
                 } else {
                     std::cerr << "[Error]: calling out-of-bounds, called address " << addr << '\n';
                     return OUT_OF_BOUND_JUMP;
@@ -324,11 +323,12 @@ int archm64::interpret(const uint32_t &ip) {
                 break;
             }
             case RET: {
-                if (csp == 0) {
+                if (sp == MEM_SIZE - 1) {
                     std::cerr << "[Error]: no return address found in call stack, ret called at address " << pc << '\n';
+                    return NO_RETURN_ADDRESS;
                 } else {
                     uint64_t before = pc;
-                    pc = callstack[--csp];
+                    pc = pop64(sp);
                     if (verbose)
                         std::cout << "[Info]: returning to address " << pc << " from " << before << '\n';
                 }
@@ -336,6 +336,7 @@ int archm64::interpret(const uint32_t &ip) {
             }
             case BCALL: {
                 if(user_mode) {
+                    epc = pc;
                     pc = exceptions[PE];
                     break;
                 }
@@ -372,7 +373,7 @@ int archm64::interpret(const uint32_t &ip) {
                         // r29(lo 32bits) n
                         // r28 starting address 
                         // r0 output (0 - success, 1 - error)
-                        int res = disk_pool[this->reg[31]%disk_count+1].read(reg[30], reg[29], static_cast<void*>(memory.data()+reg[28]));
+                        int res = disk_pool[this->reg[31]%disk_count].read(reg[30], reg[29], static_cast<void*>(memory.data()+reg[28]));
                         reg[0] = res;
                         break;
                     }
@@ -383,14 +384,14 @@ int archm64::interpret(const uint32_t &ip) {
                         // r29(lo 32 bits) n
                         // r28 starting address
                         // r0 output (0 - success, 1 - error)
-                        int res = disk_pool[this->reg[31]%disk_count+1].write(reg[30], reg[29], static_cast<void*>(memory.data()+reg[28]));
+                        int res = disk_pool[this->reg[31]%disk_count].write(reg[30], reg[29], static_cast<void*>(memory.data()+reg[28]));
                         reg[0] = res;
                         break;
                     }
                     case 7: {
                         // disk_flush
                         // r31 disk_no
-                        disk_pool[this->reg[31]%disk_count+1].flush();
+                        disk_pool[this->reg[31]%disk_count].flush();
                         break;
                     }
                     case 8: {
@@ -570,13 +571,38 @@ int archm64::interpret(const uint32_t &ip) {
                 }
                 break;
             }
+            case ERET: {
+                exception_pop();
+                break;
+            }
+            case MV8: {
+                uint8_t r = FETCH;
+                uint8_t val = FETCH;
+
+                this->reg[r] = val;
+                break;
+            }
+            case MV16: {
+                uint8_t r = FETCH;
+                uint16_t val = fetch16(pc);
+
+                this->reg[r] = val;
+                break;
+            }
+            case MV32: {
+                uint8_t r = FETCH;
+                uint32_t val = fetch32(pc);
+
+                this->reg[r] = val;
+                break;
+            }
             case HLT: {
                 return 0;
             }
             default: {
                 std::cerr << "[Error]: Unknown instruction '" << std::hex <<  (int)this->memory[pc] << "', stopping execution...\n";
-                pc = 0;
-                return UNKNOWN_ERROR;
+                exception_push(ILI);
+                break;
             }
         }
     }

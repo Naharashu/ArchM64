@@ -1,12 +1,16 @@
 #include "assembly.h"
 #include <bit>
 #include <cstdint>
+#include <string>
 
 std::unordered_map<std::string, uint64_t> labels;
 std::unordered_set<std::string> extern_labels;
 std::unordered_map<std::string, std::string> opcodes = {
     {"noop", "0x00"}, {"NOOP", "0x00"},
     {"mv", "0x01"}, {"MV", "0x01"},
+    {"mv8", "0x37"}, {"MV8", "0x37"},
+    {"mv16", "0x38"}, {"MV16", "0x38"},
+    {"mv32", "0x39"}, {"MV32", "0x39"},
     {"add", "0x02"}, {"ADD", "0x02"},
     {"sub", "0x03"}, {"SUB", "0x03"},
     {"mul", "0x04"}, {"MUL", "0x04"},
@@ -58,6 +62,7 @@ std::unordered_map<std::string, std::string> opcodes = {
     {"dec", "0x32"}, {"DEC", "0x32"},
     {"bcall", "0x34"}, {"BCALL", "0x34"},
     {"sevt", "0x35"}, {"SEVT", "0x35"},
+    {"eret", "0x36"}, {"ERET", "0x36"},
     {"vaddqw", "0xFE33"}, {"VADDQW", "0xFE33"},
     {"vsubqw", "0xFE34"}, {"VSUBQW", "0xFE34"},
     {"vdivqw", "0xFE35"}, {"VDIVQW", "0xFE35"},
@@ -113,6 +118,20 @@ static bool is_vreg_name(const std::string &id)
     return std::all_of(id.begin() + 2, id.end(), ::isdigit);
 }
 
+static bool register_number(const std::string &id, std::string &number)
+{
+    if (id.size() == 2 && (id[0] == 'A' || id[0] == 'a') && id[1] >= '0' && id[1] <= '5')
+    {
+        number = std::to_string(32 + id[1] - '0');
+        return true;
+    }
+    if (id.size() < 2 || (id[0] != 'R' && id[0] != 'r') ||
+        !std::all_of(id.begin() + 1, id.end(), ::isdigit))
+        return false;
+    number = id.substr(1);
+    return true;
+}
+
 static bool is_DuoV_opcode_value(const std::string &value)
 {
     static const std::unordered_set<std::string> DuoV_values = {
@@ -135,7 +154,17 @@ std::string lexer::preprocessor(const std::string &fname)
     std::string line;
     if (use_entry0)
     {
-        std::ifstream entry0(std::string{std::getenv("HOME")} + "/.local/bin/include_archm64/entry0.asm");
+        const char *home = std::getenv("HOME");
+        std::ifstream entry0;
+        if (home)
+            entry0.open(std::string{home} + "/.local/bin/include_archm64/entry0.asm");
+        if (!entry0.is_open())
+        {
+            entry0.clear();
+            entry0.open("vm_include/entry0.asm");
+        }
+        if (!entry0.is_open())
+            throw assembly_error("[Error - preprocessor]: unable to open entry0.asm\n");
         while (std::getline(entry0, line))
         {
             res += line + '\n';
@@ -345,7 +374,7 @@ void lexer::collect_labels()
             {
                 address++;
             }
-            else if ((id[0] == 'R' || id[0] == 'r') && std::all_of(id.begin() + 1, id.end(), ::isdigit))
+            else if (std::string register_id; register_number(id, register_id))
             {
                 address++;
             }
@@ -420,10 +449,10 @@ void lexer::lex()
                 addr++;
                 continue;
             }
-            if ((id[0] == 'R' || id[0] == 'r') && std::all_of(id.begin() + 1, id.end(), ::isdigit))
+            std::string register_id;
+            if (register_number(id, register_id))
             {
-                std::string_view n(id.data() + 1, id.size() - 1);
-                lexed.emplace_back(token{REGN, l, c, std::string{n}, addr});
+                lexed.emplace_back(token{REGN, l, c, register_id, addr});
                 addr++;
                 continue;
             }
@@ -457,9 +486,9 @@ void lexer::lex()
             }
             if (opcode == "" && !labels.contains(id))
             {
-                if(id=="_start") {
-                    throw assembly_error("[Error - assembly:" + filename + ':' + std::to_string(l) + ':' +
-                                     std::to_string(c) + "]: not found entry point _start in code, use -fno-entry0 to silent this error\n");
+                if(id=="_start"&&!use_entry0) {
+                    std::cerr << "[Warning - assembly:" << filename + ':' + std::to_string(l) + ':' +
+                                     std::to_string(c) + "]: not found entry point _start in code, use -fno-entry0 to silent this warning\n";
                 }
                 else throw assembly_error("[Error - assembly:" + filename + ':' + std::to_string(l) + ':' +
                                      std::to_string(c) + "]: unknown symbol '" + id + "' found in code\n");
@@ -473,11 +502,17 @@ void lexer::lex()
             lexed.emplace_back(token{ID, l, c, opcode, addr});
             addr++;
         }
-        else if (is_int(s))
+        else if (is_int(s) || (s == '-' && i + 1 < code.size() && is_int(code[i + 1])))
         {
             std::string number;
             bool seen_dot=false;
             bool seen_f=false;
+            if (s == '-')
+            {
+                number.push_back('-');
+                i++;
+                c++;
+            }
             while (i < code.size() && (is_int(code[i])||code[i]=='.'||code[i]=='f'))
             {
                 if(seen_f) break;
@@ -609,7 +644,41 @@ std::vector<uint8_t> assembly::compile()
         }
         else if (peek().t == INT)
         {
-            uint64_t val = std::stoull(lexed[indx].val);
+            if(indx>0&&lexed[indx-1].val == "0x39") {
+                uint32_t val = lexed[indx].val.front() == '-'
+                               ? static_cast<uint32_t>(std::stoi(lexed[indx].val))
+                               : std::stoi(lexed[indx].val);
+                consume();
+                std::array<uint8_t, 4> bytes = slice32(val);
+                for (auto &x : bytes)
+                {
+                    compiled.emplace_back(x);
+                }
+                continue;
+            }
+            if(indx>0&&lexed[indx-1].val == "0x38") {
+                uint16_t val = lexed[indx].val.front() == '-'
+                               ? static_cast<uint16_t>(std::stoi(lexed[indx].val))
+                               : std::stoi(lexed[indx].val);
+                consume();
+                std::array<uint8_t, 2> bytes = slice16(val);
+                for (auto &x : bytes)
+                {
+                    compiled.emplace_back(x);
+                }
+                continue;
+            }
+            if(indx>0&&lexed[indx-1].val == "0x37") {
+                uint8_t val = lexed[indx].val.front() == '-'
+                               ? static_cast<uint8_t>(std::stoi(lexed[indx].val))
+                               : std::stoi(lexed[indx].val);
+                consume();
+                compiled.emplace_back(val);
+                continue;
+            }
+            uint64_t val = lexed[indx].val.front() == '-'
+                               ? static_cast<uint64_t>(std::stoll(lexed[indx].val))
+                               : std::stoull(lexed[indx].val);
             consume();
             std::array<uint8_t, 8> bytes = slice64(val);
             for (auto &x : bytes)

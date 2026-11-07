@@ -19,6 +19,9 @@ all: main
 linker:
 	$(CXX) -O2 -g1 -march=x86-64 -pipe -std=c++20 -Wall src/linker/linker.cpp -o ld.archm64
 
+as:
+	$(CXX) -O2 -g1 -march=x86-64 -pipe -std=c++20 -Wall src/assembly/main.cpp src/assembly/assembly.cpp -o as.archm64
+
 main: $(CXX_OBJECTS)
 	$(CXX) $(CXX_FLAGS) $(CXX_OBJECTS) -o archm64
 
@@ -44,10 +47,11 @@ build/%.o: %.cpp
 
 install:
 	mkdir -p ~/.local/bin/include_archm64/
-	cp entry0.asm ~/.local/bin/include_archm64/entry0.asm
-	cp archm64 ~/.local/bin/archm64
-	cp archm64 ~/.local/bin/nwld
+	cp vm_include/entry0.asm ~/.local/bin/include_archm64/entry0.asm
+	cp archm64 /usr/bin/archm64
+	cp as.archm64 /usr/bin/as.archm64
+	cp ld.archm64 /usr/bin/ld.archm64
 
 clean:
-	rm -f ./archm64 ./nwld
+	rm -f ./archm64 ./as.archm64 ./ld.archm64
 	rm -f build/*.o
