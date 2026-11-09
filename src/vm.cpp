@@ -615,7 +615,16 @@ int archm64::interpret(const uint32_t &ip) {
                     break;
                 }
                 case SETPTE: {
-
+                    uint8_t ri = FETCH, rv = FETCH;
+                    if(user_mode) {
+                        exception_push(PE);
+                        break;
+                    }
+                    if(reg[ri]>=reg[33]) {
+                        throw Fault{reg[ri], PF};
+                    }
+                    table[reg[ri]] = reg[rv];
+                    break;
                 }
                 case HLT: {
                     return 0;
