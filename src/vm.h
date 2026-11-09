@@ -46,6 +46,8 @@ struct vecreg {
     }
 };
 
+constexpr uint64_t TABLE_PAGES = 1024;     
+std::vector<uint64_t> table = {};
 
 
 class archm64 {
@@ -58,13 +60,13 @@ class archm64 {
     uint8_t esp = 0;
 
     inline void exception_push(int n) {
+        if(esp==1) 
         epc = pc;
         estack[esp++] = epc;          
-        pc = exceptions[DZ];
+        pc = exceptions[n];
     }
 
     inline void exception_pop() {
-        estack[esp++] = epc;   
         pc = estack[--esp];       
     }
 
@@ -81,6 +83,12 @@ class archm64 {
     bool opt=false;
     bool warning_rt=false;
     bool user_mode=false;
+
+    // mmu
+    bool mmu = false;
+    uint64_t segbase = 0;
+    uint64_t seglimit = 0;
+
 
     disk disk_pool[8];
     int disk_count = 0;
@@ -99,7 +107,33 @@ class archm64 {
         exceptions[PMX] = 9;
         exceptions[SOF] = 9;
         exceptions[PE] = 9;
+
+        reg[33] = 1024; // A1 registers holds size for Paging table
     }
+
+
+    struct Fault { uint64_t va; uint8_t exc; };
+
+    inline uint64_t mmu_translate(uint64_t va, bool write) {
+        table.resize(reg[33]);
+        if (!mmu || !user_mode) {          
+            if (va >= MEM_SIZE) throw Fault{va, PF};
+            return va;
+        }
+        uint64_t page = va / PAGE_SIZE;
+        if (page >= reg[33]) throw Fault{va, PF};
+
+        uint64_t e = table[page];
+        if (!(e & 1)) throw Fault{va, PF};             
+        if (write && !(e & 2)) throw Fault{va, PMW};   
+        uint64_t frame = e >> 2;
+        if (frame >= MEM_SIZE / PAGE_SIZE) throw Fault{va, PF};
+        return frame * PAGE_SIZE + va % PAGE_SIZE;
+    }
+
+    inline uint8_t fetch8()           { return memory[mmu_translate(pc++, false)]; }
+    inline uint8_t rd8(uint64_t va)   { return memory[mmu_translate(va, false)]; }
+    inline void    wr8(uint64_t va, uint8_t v) { memory[mmu_translate(va, true)] = v; }
 
     std::array<uint8_t, 8> slice64(uint64_t i) {
         std::array<uint8_t, 8> res;
@@ -112,7 +146,7 @@ class archm64 {
     inline uint64_t fetch64(uint64_t &i) {
         uint64_t res = 0;
         for(int a=0;a<8;a++) {
-            res |= (uint64_t)(this->memory[i++]) << (8*a);
+            res |= (uint64_t)(fetch8()) << (8*a);
         }
         return res;
     }
@@ -120,7 +154,7 @@ class archm64 {
     inline uint32_t fetch32(uint64_t &i) {
         uint32_t res = 0;
         for(int a=0;a<4;a++) {
-            res |= static_cast<uint32_t>(this->memory[i++]) << (8 * a);
+            res |= static_cast<uint32_t>(fetch8()) << (8 * a);
         }
         return res;
     }
@@ -128,7 +162,7 @@ class archm64 {
     inline uint16_t fetch16(uint64_t &i) {
         uint16_t res = 0;
         for(int a=0;a<2;a++) {
-            res |= static_cast<uint16_t>(this->memory[i++]) << (8 * a);
+            res |= static_cast<uint16_t>(fetch8()) << (8 * a);
         }
         return res;
     }
@@ -143,13 +177,13 @@ class archm64 {
 
     inline void write64(uint64_t i, uint64_t n) {
         for(int a=0;a<8;a++) {
-            this->memory[i++] = static_cast<uint8_t>(n >> (8 * a));
+            wr8(i++, static_cast<uint8_t>(n >> (8 * a)));
         }
     }
 
     inline void push64(uint64_t &i, uint64_t n) {
         for(int a=0;a<8;a++) {
-            this->memory[i--] = static_cast<uint8_t>(n >> (8 * a));
+            wr8(i--, static_cast<uint8_t>(n >> (8 * a)));
         }
     }
 
@@ -157,7 +191,7 @@ class archm64 {
         uint64_t res = 0;
         i += 8;
         for(int a=0;a<8;a++) {
-            res |= (uint64_t)(this->memory[i--]) << (8*a);
+            res |= (uint64_t)(memory[mmu_translate(i--, PMX)]) << (8*a);
         }
         i += 8;
         return res;

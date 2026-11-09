@@ -62,6 +62,8 @@
 #define MV8 0x37
 #define MV16 0x38
 #define MV32 0x39
+#define LEA 0x3A
+#define SETPTE 0x3B
 
 // SIMD 128 bit ( Arch-M64 DuoV)
 
@@ -123,6 +125,15 @@
 #define PE 0x07 // Privilege error
 #define PF 0x08 // Page Fault
 #define DF 0x09 // Double Fault
+#define TF 0x0A // Triple Fault (Critical)
+
+// MMU thing
+
+constexpr int PAGE_SIZE = 4096;
+
+#define MMU_R 1
+#define MMU_W 2
+#define MMU_X 3
 
 inline void replaceSubstring(std::string& text, const std::string &a,  const std::string& b) {
   unsigned long long pos = 0;

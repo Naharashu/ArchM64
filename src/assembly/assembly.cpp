@@ -6,107 +6,109 @@
 std::unordered_map<std::string, uint64_t> labels;
 std::unordered_set<std::string> extern_labels;
 std::unordered_map<std::string, std::string> opcodes = {
-    {"noop", "0x00"}, {"NOOP", "0x00"},
-    {"mv", "0x01"}, {"MV", "0x01"},
-    {"mv8", "0x37"}, {"MV8", "0x37"},
-    {"mv16", "0x38"}, {"MV16", "0x38"},
-    {"mv32", "0x39"}, {"MV32", "0x39"},
-    {"add", "0x02"}, {"ADD", "0x02"},
-    {"sub", "0x03"}, {"SUB", "0x03"},
-    {"mul", "0x04"}, {"MUL", "0x04"},
-    {"div", "0x05"}, {"DIV", "0x05"},
-    {"imul", "0x06"}, {"IMUL", "0x06"},
-    {"idiv", "0x07"}, {"IDIV", "0x07"},
-    {"xor", "0x08"}, {"XOR", "0x08"},
-    {"and", "0x09"}, {"AND", "0x09"},
-    {"or", "0x0A"}, {"OR", "0x0A"},
-    {"shl", "0x0B"}, {"SHL", "0x0B"},
-    {"shr", "0x0C"}, {"SHR", "0x0C"},
-    {"jmp", "0x0D"}, {"JMP", "0x0D"},
-    {"cmp", "0x0E"}, {"CMP", "0x0E"},
-    {"jz", "0x0F"}, {"JZ", "0x0F"},
-    {"jnz", "0x10"}, {"JNZ", "0x10"},
-    {"jc", "0x11"}, {"JC", "0x11"},
-    {"jnc", "0x12"}, {"JNC", "0x12"},
-    {"store", "0x13"}, {"STORE", "0x13"},
-    {"ldm", "0x14"}, {"LDM", "0x14"},
-    {"jl", "0x15"}, {"JL", "0x15"},
-    {"jle", "0x16"}, {"JLE", "0x16"},
-    {"jb", "0x17"}, {"JB", "0x17"},
-    {"jbe", "0x18"}, {"JBE", "0x18"},
-    {"jmpr", "0x19"}, {"JMPR", "0x19"},
-    {"push", "0x1A"}, {"PUSH", "0x1A"},
-    {"pop", "0x1B"}, {"POP", "0x1B"},
-    {"call", "0x1C"}, {"CALL", "0x1C"},
-    {"ret", "0x1D"}, {"RET", "0x1D"},
-    {"fadd", "0x1E"}, {"FADD", "0x1E"},
-    {"fsub", "0x1F"}, {"FSUB", "0x1F"},
-    {"fmul", "0x20"}, {"FMUL", "0x20"},
-    {"fdiv", "0x21"}, {"FDIV", "0x21"},
-    {"copy", "0x22"}, {"COPY", "0x22"},
-    {"swap", "0x23"}, {"SWAP", "0x23"},
-    {"fma", "0x24"}, {"FMA", "0x24"},
-    {"ltf", "0x25"}, {"LTF", "0x25"},
-    {"ftl", "0x26"}, {"FTL", "0x26"},
-    {"not", "0x27"}, {"NOT", "0x27"},
-    {"ror", "0x28"}, {"ROR", "0x28"},
-    {"rol", "0x29"}, {"ROL", "0x29"},
-    {"arx", "0x2A"}, {"ARX", "0x2A"},
-    {"storx", "0x2B"}, {"STORX", "0x2B"},
-    {"ldmx", "0x2C"}, {"LDMX", "0x2C"},
-    {"ldzero", "0x2D"}, {"LDZERO", "0x2D"},
-    {"rinb", "0x2E"}, {"RINB", "0x2E"},
-    {"woutb", "0x2F"}, {"WOUTB", "0x2F"},
-    {"neg", "0x30"}, {"NEG", "0x30"},
-    {"inc", "0x31"}, {"INC", "0x31"},
-    {"dec", "0x32"}, {"DEC", "0x32"},
-    {"bcall", "0x34"}, {"BCALL", "0x34"},
-    {"sevt", "0x35"}, {"SEVT", "0x35"},
-    {"eret", "0x36"}, {"ERET", "0x36"},
-    {"vaddqw", "0xFE33"}, {"VADDQW", "0xFE33"},
-    {"vsubqw", "0xFE34"}, {"VSUBQW", "0xFE34"},
-    {"vdivqw", "0xFE35"}, {"VDIVQW", "0xFE35"},
-    {"vmulqw", "0xFE36"}, {"VMULQW", "0xFE36"},
-    {"vcmp", "0xFE37"}, {"VCMP", "0xFE37"},
-    {"vshlqw", "0xFE38"}, {"VSHLQW", "0xFE38"},
-    {"vshrqw", "0xFE39"}, {"VSHRQW", "0xFE39"},
-    {"vxor", "0xFE3A"}, {"VXOR", "0xFE3A"},
-    {"vand", "0xFE3B"}, {"VAND", "0xFE3B"},
-    {"vor", "0xFE3C"}, {"VOR", "0xFE3C"},
-    {"vcopy", "0xFE3D"}, {"VCOPY", "0xFE3D"},
-    {"vswap", "0xFE3E"}, {"VSWAP", "0xFE3E"},
-    {"vmvqw", "0xFE3F"}, {"VMVQW", "0xFE3F"},
-    {"vmvdw", "0xFE40"}, {"VMVDW", "0xFE40"},
-    {"vmvw", "0xFE41"}, {"VMVW", "0xFE41"},
-    {"vmv", "0xFE42"}, {"VMV", "0xFE42"},
-    {"vmvsp", "0xFE43"}, {"VMVSP", "0xFE43"},
-    {"vmvdp", "0xFE44"}, {"VMVDP", "0xFE44"},
-    {"vmvmxqw", "0xFE45"}, {"VMVMXQW", "0xFE45"},
-    {"vmvlqw", "0xFE46"}, {"VMVLQW", "0xFE46"},
-    {"vnot", "0xFE47"}, {"VNOT", "0xFE47"},
-    {"vadddw", "0xFE48"}, {"VADDQW", "0xFE48"},
-    {"vsubdw", "0xFE49"}, {"VSUBQW", "0xFE49"},
-    {"vdivdw", "0xFE4A"}, {"VDIVQW", "0xFE4A"},
-    {"vmuldw", "0xFE4B"}, {"VMULQW", "0xFE4B"},
-    {"vaddw", "0xFE4C"}, {"VADDQW", "0xFE4C"},
-    {"vsubw", "0xFE4D"}, {"VSUBQW", "0xFE4D"},
-    {"vdivw", "0xFE4E"}, {"VDIVQW", "0xFE4E"},
-    {"vmulw", "0xFE4F"}, {"VMULQW", "0xFE4F"},
-    {"vadd", "0xFE50"}, {"VADDQW", "0xFE50"},
-    {"vsub", "0xFE51"}, {"VSUBQW", "0xFE51"},
-    {"vdiv", "0xFE52"}, {"VDIVQW", "0xFE52"},
-    {"vmul", "0xFE53"}, {"VMULQW", "0xFE53"},
-    {"vaddsp", "0xFE54"}, {"VADDSP", "0xFE54"},
-    {"vsubsp", "0xFE55"}, {"VSUBSP", "0xFE55"},
-    {"vdivsp", "0xFE56"}, {"VDIVSP", "0xFE56"},
-    {"vmulsp", "0xFE57"}, {"VMULSP", "0xFE57"},
-    {"vadddp", "0xFE58"}, {"VADDDP", "0xFE58"},
-    {"vsubdp", "0xFE59"}, {"VSUBDP", "0xFE59"},
-    {"vdivdp", "0xFE5A"}, {"VDIVDP", "0xFE5A"},
-    {"vmuldp", "0xFE5B"}, {"VMULDP", "0xFE5B"},
-    {"vstregqw", "0xFE5C"}, {"VMSTREGQW", "0xFE5C"},
-    {"ext", "0xFE"}, {"EXTENSION", "0xFE"},
-    {"hlt", "0xFF"}, {"HLT", "0xFF"},
+    {"noop", "0x00"},
+    {"mv", "0x01"},
+    {"mv8", "0x37"},
+    {"mv16", "0x38"},
+    {"mv32", "0x39"},
+    {"add", "0x02"},
+    {"sub", "0x03"},
+    {"mul", "0x04"},
+    {"div", "0x05"},
+    {"imul", "0x06"},
+    {"idiv", "0x07"},
+    {"xor", "0x08"},
+    {"and", "0x09"},
+    {"or", "0x0A"},
+    {"shl", "0x0B"},
+    {"shr", "0x0C"},
+    {"jmp", "0x0D"},
+    {"cmp", "0x0E"},
+    {"jz", "0x0F"},
+    {"jnz", "0x10"},
+    {"jc", "0x11"},
+    {"jnc", "0x12"},
+    {"store", "0x13"},
+    {"ldm", "0x14"},
+    {"jl", "0x15"},
+    {"jle", "0x16"},
+    {"jb", "0x17"},
+    {"jbe", "0x18"},
+    {"jmpr", "0x19"},
+    {"push", "0x1A"},
+    {"pop", "0x1B"},
+    {"call", "0x1C"},
+    {"ret", "0x1D"},
+    {"fadd", "0x1E"},
+    {"fsub", "0x1F"},
+    {"fmul", "0x20"},
+    {"fdiv", "0x21"},
+    {"copy", "0x22"},
+    {"swap", "0x23"},
+    {"fma", "0x24"},
+    {"ltf", "0x25"},
+    {"ftl", "0x26"},
+    {"not", "0x27"},
+    {"ror", "0x28"},
+    {"rol", "0x29"},
+    {"arx", "0x2A"},
+    {"storx", "0x2B"},
+    {"ldmx", "0x2C"},
+    {"ldzero", "0x2D"},
+    {"rinb", "0x2E"},
+    {"woutb", "0x2F"},
+    {"neg", "0x30"},
+    {"inc", "0x31"},
+    {"dec", "0x32"},
+    {"bcall", "0x34"},
+    {"sevt", "0x35"},
+    {"eret", "0x36"},
+    {"lea", "0x3A"},
+    {"setpte", "0x3B"},
+    {"vaddqw", "0xFE33"},
+    {"vsubqw", "0xFE34"},
+    {"vdivqw", "0xFE35"},
+    {"vmulqw", "0xFE36"},
+    {"vcmp", "0xFE37"},
+    {"vshlqw", "0xFE38"},
+    {"vshrqw", "0xFE39"},
+    {"vxor", "0xFE3A"},
+    {"vand", "0xFE3B"},
+    {"vor", "0xFE3C"},
+    {"vcopy", "0xFE3D"},
+    {"vswap", "0xFE3E"},
+    {"vmvqw", "0xFE3F"},
+    {"vmvdw", "0xFE40"},
+    {"vmvw", "0xFE41"},
+    {"vmv", "0xFE42"},
+    {"vmvsp", "0xFE43"},
+    {"vmvdp", "0xFE44"},
+    {"vmvmxqw", "0xFE45"},
+    {"vmvlqw", "0xFE46"},
+    {"vnot", "0xFE47"},
+    {"vadddw", "0xFE48"},
+    {"vsubdw", "0xFE49"},
+    {"vdivdw", "0xFE4A"},
+    {"vmuldw", "0xFE4B"},
+    {"vaddw", "0xFE4C"},
+    {"vsubw", "0xFE4D"},
+    {"vdivw", "0xFE4E"},
+    {"vmulw", "0xFE4F"},
+    {"vadd", "0xFE50"},
+    {"vsub", "0xFE51"},
+    {"vdiv", "0xFE52"},
+    {"vmul", "0xFE53"},
+    {"vaddsp", "0xFE54"},
+    {"vsubsp", "0xFE55"},
+    {"vdivsp", "0xFE56"},
+    {"vmulsp", "0xFE57"},
+    {"vadddp", "0xFE58"},
+    {"vsubdp", "0xFE59"},
+    {"vdivdp", "0xFE5A"},
+    {"vmuldp", "0xFE5B"},
+    {"vstregqw", "0xFE5C"},
+    {"ext", "0xFE"},
+    {"hlt", "0xFF"},
 };
 
 static bool is_vreg_name(const std::string &id)
@@ -368,6 +370,21 @@ void lexer::collect_labels()
             }
             else if (is_opcode(id))
             {
+                if(id=="mv8") {
+                    i+=3;
+                    address+=3;
+                    continue;
+                }
+                else if(id=="mv16") {
+                    i+=4;
+                    address+=4;
+                    continue;
+                }
+                else if(id=="mv32") {
+                    i+=6;
+                    address+=6;
+                    continue;
+                }
                 address++;
             }
             else if (is_vreg_name(id))
@@ -534,7 +551,7 @@ void lexer::lex()
         }
         else if (s == ',')
         {
-            lexed.emplace_back(token{COMA, l, c, ""});
+            //lexed.emplace_back(token{COMA, l, c, ""});
             c++;
             i++;
         }
@@ -550,64 +567,48 @@ void assembly::analyze()
 {
     if (!opt)
         return;
-    std::array<uint8_t, 256> register_usage{};
-    for (auto &x : lexed)
+
+    auto next_operand = [this](size_t index) {
+        while (index < lexed.size() && lexed[index].t == COMA)
+            ++index;
+        return index;
+    };
+
+    for (size_t i = 0; i + 1 < lexed.size(); ++i)
     {
-        if (x.t == REGN)
-            register_usage[std::stoull(x.val) % 256]++;
-    }
-    uint64_t s = lexed.size() - 2;
-    for (uint64_t i = 0; i < s; i++)
-    {
-        token c = lexed[i];
-        token n = lexed[i + 1];
-        token ah = lexed[i + 2];
-        if (c.t == ID && n.t == ID && n.line == c.line)
-        {
-            throw assembly_error("[Error - assembly:" + file + std::to_string(c.line) + ':' + std::to_string(c.c) +
-                                 "]: expected register or immediate after '" + c.val + "', but got '" + n.val + "'\n");
-        }
-        else if (c.t == INT && n.t == INT)
-        {
-            throw assembly_error("[Error - assembly:" + file + std::to_string(c.line) + ':' + std::to_string(c.c) +
-                                 "]: expected end of instruction, but got '" + n.val + "'\n");
-        } //else if(c.t==ID&&n.t==REGN&&ah.t==ID)
-        else if (c.val == "0xFF" && n.t != EOF_)
-        {
-            lexed[i + 1] = token{EOF_, 0, 0, "end", i+1};
+        token current = lexed[i];
+        token adjacent = lexed[i + 1];
+        size_t next_index = next_operand(i + 1);
+        if (next_index >= lexed.size())
             break;
-        }
-        else if (c.val == "0x0D" && n.t == LABEL)
+        token next = lexed[next_index];
+
+        if (current.t == ID && adjacent.t == ID && adjacent.line == current.line)
         {
-            // jmp label 0 1..8
-            // label:
-            // ->
-            // noop (just executes linearly)
-            auto x = labels.find(n.val);
-            if (x != labels.end() && ah.address == x->second)
+            throw assembly_error("[Error - assembly:" + file + std::to_string(current.line) + ':' +
+                                 std::to_string(current.c) + "]: expected register or immediate after '" +
+                                 current.val + "', but got '" + adjacent.val + "'\n");
+        }
+        else if (current.t == INT && adjacent.t == INT)
+        {
+            throw assembly_error("[Error - assembly:" + file + std::to_string(current.line) + ':' +
+                                 std::to_string(current.c) + "]: expected end of instruction, but got '" +
+                                 adjacent.val + "'\n");
+        }
+        else if ((current.val == "0x08" || current.val == "0x03") && next.t == REGN)
+        {
+            size_t second_index = next_operand(next_index + 1);
+            if (second_index < lexed.size() && lexed[second_index].t == REGN &&
+                std::stoull(next.val) % 38 == std::stoull(lexed[second_index].val) % 38)
             {
-                lexed[i] = {EMPTY, 0, 0, "null", 0};
-                lexed[i + 1] = {EMPTY, 0, 0, "null", 0};
+                lexed[i].val = "0x2D";
+                lexed[second_index].t = ID;
+                lexed[second_index].val = "0x00";
             }
         }
-        else if (c.val == "0x01" && (n.t == REGN && register_usage[std::stoull(n.val)] == 1))
-        {
-            // mv r0 42
-            // ->
-            // noop (never used)
-            lexed[i] = {EMPTY, 0, 0, "null", 0};
-            lexed[i + 1] = {EMPTY, 0, 0, "null", 0};
-            lexed[i + 2] = {EMPTY, 0, 0, "null", 0};
-        }
-        else if ((c.val == "0x08" || c.val == "0x03") && (n.t == REGN && ah.t == REGN) && n.val == ah.val)
-        {
-            lexed[i].val = "0x2D";
-            std::cout << lexed[i].val << ' ';
-            lexed[i + 2] = {EMPTY, 0, 0, "null", 0};
-        }
-        i += 2;
     }
 }
+
 std::vector<uint8_t> assembly::compile()
 {
     std::string linker_sym_name = file.substr(0, file.size() - 3) + "sym";
@@ -644,7 +645,7 @@ std::vector<uint8_t> assembly::compile()
         }
         else if (peek().t == INT)
         {
-            if(indx>0&&lexed[indx-1].val == "0x39") {
+            if(indx>=2&&lexed[indx-2].val == "0x39") {
                 uint32_t val = lexed[indx].val.front() == '-'
                                ? static_cast<uint32_t>(std::stoi(lexed[indx].val))
                                : std::stoi(lexed[indx].val);
@@ -656,7 +657,7 @@ std::vector<uint8_t> assembly::compile()
                 }
                 continue;
             }
-            if(indx>0&&lexed[indx-1].val == "0x38") {
+            if(indx>=2&&lexed[indx-2].val == "0x38") {
                 uint16_t val = lexed[indx].val.front() == '-'
                                ? static_cast<uint16_t>(std::stoi(lexed[indx].val))
                                : std::stoi(lexed[indx].val);
@@ -668,7 +669,7 @@ std::vector<uint8_t> assembly::compile()
                 }
                 continue;
             }
-            if(indx>0&&lexed[indx-1].val == "0x37") {
+            if(indx>=2&&lexed[indx-2].val == "0x37") {
                 uint8_t val = lexed[indx].val.front() == '-'
                                ? static_cast<uint8_t>(std::stoi(lexed[indx].val))
                                : std::stoi(lexed[indx].val);
@@ -696,7 +697,7 @@ std::vector<uint8_t> assembly::compile()
         }
         else if (peek().t == REGN)
         {
-            compiled.emplace_back(std::stol(lexed[indx].val) % 256);
+            compiled.emplace_back(std::stol(lexed[indx].val) % 38);
             consume();
         }
         else if (peek().t == LABEL)

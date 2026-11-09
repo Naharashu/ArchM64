@@ -6,10 +6,7 @@
 #include "./assembly.h"
 
 int main(int argc, char** argv) {
-    bool regdump = false;
     std::string filename = "";
-    bool runit = false;
-    bool runit_file = false;
     std::string filename_bytecode="";
     bool compiling = false;
     std::string output_file_name="out.bin";
