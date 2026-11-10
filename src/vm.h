@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <iostream>
+#include <memory>
 #include <unordered_map>
 #include <vector>
 #include "error_codes.h"
@@ -46,8 +47,10 @@ struct vecreg {
     }
 };
 
-constexpr uint64_t TABLE_PAGES = 1024;     
-std::vector<uint64_t> table = {};
+constexpr uint64_t TABLE_PAGES = 512;     
+using l0table = std::array<uint64_t, TABLE_PAGES> ;
+using l1table = std::array<l0table, TABLE_PAGES> ;
+
 
 
 class archm64 {
@@ -88,6 +91,17 @@ class archm64 {
     bool mmu = false;
     uint64_t segbase = 0;
     uint64_t seglimit = 0;
+    std::array<std::unique_ptr<l1table>, TABLE_PAGES> table;
+
+    struct Fault { uint64_t va; uint8_t exc; };
+
+    uint64_t lookup(uint64_t l2, uint64_t l1, uint64_t l0) {
+        auto &a = table[l2];
+        if (!a) throw Fault{l2, PF};
+        auto &b = (*a)[l1];
+        if (!b) throw Fault{l1, PF};
+        return (*b)[l0];
+    }
 
 
     disk disk_pool[8];
@@ -112,18 +126,24 @@ class archm64 {
     }
 
 
-    struct Fault { uint64_t va; uint8_t exc; };
 
     inline uint64_t mmu_translate(uint64_t va, bool write) {
-        table.resize(reg[33]);
         if (!mmu || !user_mode) {          
             if (va >= MEM_SIZE) throw Fault{va, PF};
             return va;
         }
         uint64_t page = va / PAGE_SIZE;
-        if (page >= reg[33]) throw Fault{va, PF};
+        constexpr uint64_t LEVEL_BITS = 9;
+        constexpr uint64_t LEVEL_MASK = TABLE_PAGES - 1;
+        constexpr uint64_t MAX_PAGES  = 1ull << (3 * LEVEL_BITS);
 
-        uint64_t e = table[page];
+        if (page >= MAX_PAGES) throw Fault{va, PF};
+        uint64_t l0 =  page                    & LEVEL_MASK;
+        uint64_t l1 = (page >> LEVEL_BITS)     & LEVEL_MASK;
+        uint64_t l2 = (page >> 2*LEVEL_BITS)   & LEVEL_MASK;
+
+        uint64_t e = table[l2][l1][l0];;
+
         if (!(e & 1)) throw Fault{va, PF};             
         if (write && !(e & 2)) throw Fault{va, PMW};   
         uint64_t frame = e >> 2;
