@@ -45,11 +45,22 @@ std::vector<uint8_t> readbin(const std::string &name)
         std::cerr << "[Error]: file '" + name + "' doesnt exist!\n";
         return {};
     }
-    std::vector<uint8_t> bytecode;
-    uint8_t c;
-    while (f.read(reinterpret_cast<char *>(&c), sizeof(c)))
+    f.seekg(0, std::ios::end);
+    std::streampos end = f.tellg();
+    if (end == std::streampos(-1))
     {
-        bytecode.emplace_back(c);
+        std::cerr << "[Error]: unable to determine size of file '" << name << "'\n";
+        return {};
+    }
+    size_t size = static_cast<size_t>(end);
+
+    std::vector<uint8_t> bytecode(size);
+
+    f.seekg(0, std::ios::beg);
+    if (!f.read(reinterpret_cast<char *>(bytecode.data()), static_cast<std::streamsize>(size)))
+    {
+        std::cerr << "[Error]: unable to read file '" << name << "'\n";
+        return {};
     }
     return bytecode;
 }

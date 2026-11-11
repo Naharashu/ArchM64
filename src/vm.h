@@ -48,8 +48,6 @@ struct vecreg {
 };
 
 constexpr uint64_t TABLE_PAGES = 512;     
-using l0table = std::array<uint64_t, TABLE_PAGES> ;
-using l1table = std::array<l0table, TABLE_PAGES> ;
 
 
 
@@ -63,13 +61,16 @@ class archm64 {
     uint8_t esp = 0;
 
     inline void exception_push(int n) {
-        if(esp==1) 
         epc = pc;
         estack[esp++] = epc;          
         pc = exceptions[n];
     }
 
     inline void exception_pop() {
+        if(esp>=16) {
+            std::cerr << "Triple Fault\n";
+            exit(1);
+        }
         pc = estack[--esp];       
     }
 
@@ -91,19 +92,28 @@ class archm64 {
     bool mmu = false;
     uint64_t segbase = 0;
     uint64_t seglimit = 0;
+    using l0table = std::array<uint64_t, TABLE_PAGES>;
+    using l1table = std::array<std::unique_ptr<l0table>, TABLE_PAGES>;
+
+    static constexpr uint64_t LEVEL_BITS = 9;
+    static constexpr uint64_t MAX_PAGES  = 1ull << (3 * LEVEL_BITS);
     std::array<std::unique_ptr<l1table>, TABLE_PAGES> table;
 
     struct Fault { uint64_t va; uint8_t exc; };
+    
+    uint64_t* pte_slot(uint64_t page, bool create) {
+        uint64_t l0 =  page                  & 511;
+        uint64_t l1 = (page >> LEVEL_BITS)   & 511;
+        uint64_t l2 = (page >> 2*LEVEL_BITS) & 511;
 
-    uint64_t lookup(uint64_t l2, uint64_t l1, uint64_t l0) {
         auto &a = table[l2];
-        if (!a) throw Fault{l2, PF};
+        if (!a) { if (!create) return nullptr; a = std::make_unique<l1table>(); }
         auto &b = (*a)[l1];
-        if (!b) throw Fault{l1, PF};
-        return (*b)[l0];
+        if (!b) { if (!create) return nullptr; b = std::make_unique<l0table>(); }
+        return &(*b)[l0];
     }
 
-
+    
     disk disk_pool[8];
     int disk_count = 0;
 
@@ -121,39 +131,45 @@ class archm64 {
         exceptions[PMX] = 9;
         exceptions[SOF] = 9;
         exceptions[PE] = 9;
-
-        reg[33] = 1024; // A1 registers holds size for Paging table
+        exceptions[PF] = 9;
+        exceptions[DF] = 9;
     }
 
 
 
-    inline uint64_t mmu_translate(uint64_t va, bool write) {
-        if (!mmu || !user_mode) {          
+   static constexpr uint64_t PTE_P = 1;
+
+    inline uint64_t mmu_translate(uint64_t va, int perms) {
+        if (!mmu || !user_mode) {
             if (va >= MEM_SIZE) throw Fault{va, PF};
             return va;
         }
+
         uint64_t page = va / PAGE_SIZE;
-        constexpr uint64_t LEVEL_BITS = 9;
-        constexpr uint64_t LEVEL_MASK = TABLE_PAGES - 1;
-        constexpr uint64_t MAX_PAGES  = 1ull << (3 * LEVEL_BITS);
-
         if (page >= MAX_PAGES) throw Fault{va, PF};
-        uint64_t l0 =  page                    & LEVEL_MASK;
-        uint64_t l1 = (page >> LEVEL_BITS)     & LEVEL_MASK;
-        uint64_t l2 = (page >> 2*LEVEL_BITS)   & LEVEL_MASK;
 
-        uint64_t e = table[l2][l1][l0];;
+        uint64_t* slot = pte_slot(page, false);
+        if (!slot) throw Fault{va, PF};
+        uint64_t e = *slot;
 
-        if (!(e & 1)) throw Fault{va, PF};             
-        if (write && !(e & 2)) throw Fault{va, PMW};   
-        uint64_t frame = e >> 2;
+        if (!(e & PTE_P)) throw Fault{va, PF};
+
+        int have = (e >> 1) & 7;                 
+        if (have & MMU_W) have |= MMU_R;      
+
+        int missing = perms & ~have;          
+        if (missing & MMU_X) throw Fault{va, PMX};
+        if (missing & MMU_W) throw Fault{va, PMW};
+        if (missing & MMU_R) throw Fault{va, PMR};
+
+        uint64_t frame = e >> 12;
         if (frame >= MEM_SIZE / PAGE_SIZE) throw Fault{va, PF};
-        return frame * PAGE_SIZE + va % PAGE_SIZE;
+        return frame * PAGE_SIZE + (va & (PAGE_SIZE - 1));
     }
 
-    inline uint8_t fetch8()           { return memory[mmu_translate(pc++, false)]; }
-    inline uint8_t rd8(uint64_t va)   { return memory[mmu_translate(va, false)]; }
-    inline void    wr8(uint64_t va, uint8_t v) { memory[mmu_translate(va, true)] = v; }
+    inline uint8_t fetch8()           { return memory[mmu_translate(pc++, MMU_X)]; }
+    inline uint8_t rd8(uint64_t va)   { return memory[mmu_translate(va, MMU_R)]; }
+    inline void    wr8(uint64_t va, uint8_t v) { memory[mmu_translate(va, MMU_W)] = v; }
 
     std::array<uint8_t, 8> slice64(uint64_t i) {
         std::array<uint8_t, 8> res;
@@ -211,7 +227,7 @@ class archm64 {
         uint64_t res = 0;
         i += 8;
         for(int a=0;a<8;a++) {
-            res |= (uint64_t)(memory[mmu_translate(i--, PMX)]) << (8*a);
+            res |= (uint64_t)(memory[mmu_translate(i--, MMU_R)]) << (8*a);
         }
         i += 8;
         return res;

@@ -23,13 +23,13 @@ double divide_double(double a, double b) {
 }
 
 extern "C" void print(uint64_t reg) {
-    printf("%c\n", (char)reg);
+    printf("%c", (char)reg);
+    fflush(stdout);
 }
 
 extern "C" uint64_t input() {
-    uint64_t x;
-    std::cin >> x;
-    return x;
+    int value = std::cin.get();
+    return value == -1 ? 0 : static_cast<uint8_t>(value);
 }
 
 
@@ -222,22 +222,14 @@ int archm64::interpret(const uint32_t &ip) {
 
                     uint64_t addr = fetch64(pc);
 
-                    if (addr < MEM_SIZE) {
-                        this->memory[addr] = this->reg[r];
-                    } else {
-                        return OUT_OF_BOUND_MEMORY_ACCESS_WRITE;
-                    }
+                    wr8(addr, static_cast<uint8_t>(this->reg[r]));
                     break;
                 }
                 case LDM: {
                     uint8_t r = fetch8();
                     uint64_t addr = fetch64(pc);
 
-                    if (addr < MEM_SIZE) {
-                        this->reg[r] = this->memory[addr];
-                    } else {
-                        return OUT_OF_BOUND_MEMORY_ACCESS_READ;
-                    }
+                    this->reg[r] = rd8(addr);
                     break;
                 }
                 case JL: {
@@ -406,6 +398,11 @@ int archm64::interpret(const uint32_t &ip) {
                             // Enable or disable paging
                             reg[32] = (uint8_t)!mmu; // 1 or 0 for paging mode
                             mmu = !mmu;
+                            break;
+                        }
+                        case 10: {
+                            // Enter user mode
+                            user_mode = true;
                             break;
                         }
                     }
@@ -616,14 +613,12 @@ int archm64::interpret(const uint32_t &ip) {
                 }
                 case SETPTE: {
                     uint8_t ri = FETCH, rv = FETCH;
-                    if(user_mode) {
-                        exception_push(PE);
-                        break;
-                    }
-                    if(reg[ri]>=reg[33]) {
-                        throw Fault{reg[ri], PF};
-                    }
-                    table[reg[ri]] = reg[rv];
+                    if (user_mode) { exception_push(PE); break; }
+                    uint64_t page = reg[ri];
+                    uint64_t pte = reg[rv];
+                    if ((pte & PTE_P) && (pte >> 12) >= MEM_SIZE / PAGE_SIZE) throw Fault{page << 12, PF};
+                    if (page >= MAX_PAGES) throw Fault{page, PF};
+                    *pte_slot(page, true) = reg[rv];
                     break;
                 }
                 case HLT: {

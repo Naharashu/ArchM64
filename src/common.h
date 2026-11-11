@@ -133,7 +133,7 @@ constexpr int PAGE_SIZE = 4096;
 
 #define MMU_R 1
 #define MMU_W 2
-#define MMU_X 3
+#define MMU_X 4
 
 inline void replaceSubstring(std::string& text, const std::string &a,  const std::string& b) {
   unsigned long long pos = 0;
